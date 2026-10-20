@@ -133,20 +133,27 @@ export async function POST(request) {
       if (resolvedPartyId && due > 0) {
         const party = await tx.party.findUnique({ where: { id: resolvedPartyId } });
         if (party) {
-          const newBalance = party.balanceType === 'RECEIVABLE'
-            ? parseFloat(party.openingBalance) + due
-            : parseFloat(party.openingBalance) - due;
-
-          // 1. Update Party Opening Balance
-          await tx.party.update({
-            where: { id: resolvedPartyId },
-            data: {
-              openingBalance: Math.abs(newBalance),
-              balanceType: newBalance >= 0 ? 'RECEIVABLE' : 'PAYABLE',
-            },
+          const currentPartyLedger = await tx.partyLedger.findFirst({
+            where: { partyId: resolvedPartyId },
+            orderBy: { createdAt: 'desc' },
           });
 
-          // 2. Add Party Ledger Entry for Farmer Profile
+          // Signed convention: RECEIVABLE is positive (+), PAYABLE is negative (-)
+          let signedBal = 0;
+          if (currentPartyLedger) {
+            const balVal = parseFloat(currentPartyLedger.runningBalance || 0);
+            signedBal = currentPartyLedger.balanceType === 'RECEIVABLE' ? balVal : -balVal;
+          } else {
+            const openVal = parseFloat(party.openingBalance || 0);
+            signedBal = party.balanceType === 'RECEIVABLE' ? openVal : -openVal;
+          }
+
+          // Credit sale adds DEBIT (due amount), increasing RECEIVABLE (+due)
+          const signedAfterSale = signedBal + due;
+          const newBal = Math.abs(signedAfterSale);
+          const balType = signedAfterSale >= 0 ? 'RECEIVABLE' : 'PAYABLE';
+
+          // Add Party Ledger Entry for Farmer / Customer Profile
           await tx.partyLedger.create({
             data: {
               partyId: resolvedPartyId,
@@ -154,9 +161,9 @@ export async function POST(request) {
               voucherType: 'KIRANA_CREDIT_SALE',
               debit: due,
               credit: 0,
-              runningBalance: Math.abs(newBalance),
-              balanceType: newBalance >= 0 ? 'RECEIVABLE' : 'PAYABLE',
-              narration: `Kirana Store Udhaar Purchase (Advance) #${billNo} (${customerName})`,
+              runningBalance: newBal,
+              balanceType: balType,
+              narration: `Kirana Store Udhaar Purchase (Advance) #${billNo} (${customerName || party.name})`,
               referenceId: sale.id,
             },
           });

@@ -125,8 +125,19 @@ export async function createSale(data) {
       orderBy: { createdAt: 'desc' },
     });
 
-    const prevBal = new Decimal(currentPartyLedger ? currentPartyLedger.runningBalance : party.openingBalance || 0);
-    const newBalAfterSale = prevBal.plus(netAmount);
+    // Signed convention: RECEIVABLE is positive (+), PAYABLE is negative (-)
+    let signedBal = new Decimal(0);
+    if (currentPartyLedger) {
+      const balVal = new Decimal(currentPartyLedger.runningBalance || 0);
+      signedBal = currentPartyLedger.balanceType === 'RECEIVABLE' ? balVal : balVal.negated();
+    } else {
+      const openVal = new Decimal(party.openingBalance || 0);
+      signedBal = party.balanceType === 'RECEIVABLE' ? openVal : openVal.negated();
+    }
+
+    const signedAfterSale = signedBal.plus(netAmount);
+    const newBalAfterSale = signedAfterSale.abs();
+    const balTypeAfterSale = signedAfterSale.greaterThanOrEqualTo(0) ? 'RECEIVABLE' : 'PAYABLE';
 
     await tx.partyLedger.create({
       data: {
@@ -136,7 +147,7 @@ export async function createSale(data) {
         debit: netAmount.toNumber(),
         credit: 0.0,
         runningBalance: newBalAfterSale.toNumber(),
-        balanceType: 'RECEIVABLE',
+        balanceType: balTypeAfterSale,
         narration: `Grain Sale Invoice: ${displayQty.toString()} ${unit?.code || 'QTL'} (Ref: ${saleNo})`,
         referenceId: sale.id,
       },
@@ -159,7 +170,9 @@ export async function createSale(data) {
         },
       });
 
-      const newBalAfterReceipt = newBalAfterSale.minus(receivedAmount);
+      const signedAfterReceipt = signedAfterSale.minus(receivedAmount);
+      const newBalAfterReceipt = signedAfterReceipt.abs();
+      const balTypeAfterReceipt = signedAfterReceipt.greaterThanOrEqualTo(0) ? 'RECEIVABLE' : 'PAYABLE';
 
       await tx.partyLedger.create({
         data: {
@@ -169,7 +182,7 @@ export async function createSale(data) {
           debit: 0.0,
           credit: receivedAmount.toNumber(),
           runningBalance: newBalAfterReceipt.toNumber(),
-          balanceType: newBalAfterReceipt.greaterThanOrEqualTo(0) ? 'RECEIVABLE' : 'PAYABLE',
+          balanceType: balTypeAfterReceipt,
           narration: `Payment Received for Sale ${saleNo}`,
           referenceId: payment.id,
         },
@@ -267,9 +280,15 @@ export async function cancelSale(saleId) {
       orderBy: { createdAt: 'desc' },
     });
 
-    const prevBal = new Decimal(currentPartyLedger ? currentPartyLedger.runningBalance : 0);
+    let signedBal = new Decimal(0);
+    if (currentPartyLedger) {
+      const balVal = new Decimal(currentPartyLedger.runningBalance || 0);
+      signedBal = currentPartyLedger.balanceType === 'RECEIVABLE' ? balVal : balVal.negated();
+    }
     const cancelAmt = new Decimal(sale.netAmount);
-    const newBal = prevBal.minus(cancelAmt);
+    const newSignedBal = signedBal.minus(cancelAmt);
+    const newBal = newSignedBal.abs();
+    const balType = newSignedBal.greaterThanOrEqualTo(0) ? 'RECEIVABLE' : 'PAYABLE';
 
     await tx.partyLedger.create({
       data: {
@@ -279,7 +298,7 @@ export async function cancelSale(saleId) {
         debit: 0.0,
         credit: cancelAmt.toNumber(),
         runningBalance: newBal.toNumber(),
-        balanceType: newBal.greaterThanOrEqualTo(0) ? 'RECEIVABLE' : 'PAYABLE',
+        balanceType: balType,
         narration: `Reversal of Canceled Commercial Sale Invoice ${sale.saleNo}`,
         referenceId: sale.id,
         status: 'POSTED',

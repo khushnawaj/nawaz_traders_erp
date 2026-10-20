@@ -142,18 +142,36 @@ export async function POST(request) {
         if (party) {
           const txnNo = `SUPP-PAY-${Date.now().toString().slice(-6)}`;
           
-          const partyBal = party.balanceType === 'PAYABLE'
-            ? parseFloat(party.openingBalance || 0)
-            : -parseFloat(party.openingBalance || 0);
-          const newBal = partyBal - parsedAmount;
-
-          await prisma.party.update({
-            where: { id: partyId },
+          createdTxn = await prisma.payment.create({
             data: {
-              openingBalance: Math.abs(newBal),
-              balanceType: newBal >= 0 ? 'PAYABLE' : 'RECEIVABLE',
+              paymentNo: txnNo,
+              partyId,
+              amount: parsedAmount,
+              paymentType: 'PAYMENT_MADE',
+              paymentMode: paymentMode || 'CASH',
+              notes: notes ? `Mandi Supplier Payout: ${notes}` : `Cash Payout to Mandi Supplier ${supplierName}`,
+              status: 'POSTED',
             },
           });
+
+          const currentPartyLedger = await prisma.partyLedger.findFirst({
+            where: { partyId },
+            orderBy: { createdAt: 'desc' },
+          });
+
+          // Signed convention: PAYABLE is positive (+), RECEIVABLE is negative (-)
+          let signedBal = 0;
+          if (currentPartyLedger) {
+            const balVal = parseFloat(currentPartyLedger.runningBalance || 0);
+            signedBal = currentPartyLedger.balanceType === 'PAYABLE' ? balVal : -balVal;
+          } else {
+            const openVal = parseFloat(party.openingBalance || 0);
+            signedBal = party.balanceType === 'PAYABLE' ? openVal : -openVal;
+          }
+
+          const newSignedBal = signedBal - parsedAmount;
+          const newBal = Math.abs(newSignedBal);
+          const balType = newSignedBal >= 0 ? 'PAYABLE' : 'RECEIVABLE';
 
           await prisma.partyLedger.create({
             data: {
@@ -162,10 +180,10 @@ export async function POST(request) {
               voucherType: 'PAYMENT_MADE',
               debit: parsedAmount,
               credit: 0,
-              runningBalance: Math.abs(newBal),
-              balanceType: newBal >= 0 ? 'PAYABLE' : 'RECEIVABLE',
+              runningBalance: newBal,
+              balanceType: balType,
               narration: notes ? `Mandi Supplier Payout: ${notes}` : `Cash Payout to Mandi Supplier ${supplierName}`,
-              referenceId: txnNo,
+              referenceId: createdTxn.id,
             },
           });
         }
@@ -309,21 +327,46 @@ export async function POST(request) {
         }
       }
 
-      // 4. If Supplier is linked to a Party and there's a due amount, update Party Ledger
-      if (resolvedPartyId && due > 0) {
+      // 4. Record payment voucher if paidAmount > 0
+      let paymentRecord = null;
+      if (paid > 0) {
+        const payNo = `PAY-INW-${Date.now().toString().slice(-6)}`;
+        paymentRecord = await tx.payment.create({
+          data: {
+            paymentNo: payNo,
+            partyId: resolvedPartyId || null,
+            amount: paid,
+            paymentType: 'PAYMENT_MADE',
+            paymentMode: paymentMode || 'CASH',
+            notes: `Cash/UPI Payment for Kirana Stock Inward ${purchaseNo} (${supplierName})`,
+            status: 'POSTED',
+          },
+        });
+      }
+
+      // 5. If Supplier is linked to a Party, update Party Ledger
+      if (resolvedPartyId) {
         const party = await tx.party.findUnique({ where: { id: resolvedPartyId } });
         if (party) {
-          const newBalance = party.balanceType === 'PAYABLE'
-            ? parseFloat(party.openingBalance) + due
-            : parseFloat(party.openingBalance) - due;
-
-          await tx.party.update({
-            where: { id: resolvedPartyId },
-            data: {
-              openingBalance: Math.abs(newBalance),
-              balanceType: newBalance >= 0 ? 'PAYABLE' : 'RECEIVABLE',
-            },
+          const currentPartyLedger = await tx.partyLedger.findFirst({
+            where: { partyId: resolvedPartyId },
+            orderBy: { createdAt: 'desc' },
           });
+
+          // Signed convention: PAYABLE is positive (+), RECEIVABLE is negative (-)
+          let signedBal = 0;
+          if (currentPartyLedger) {
+            const balVal = parseFloat(currentPartyLedger.runningBalance || 0);
+            signedBal = currentPartyLedger.balanceType === 'PAYABLE' ? balVal : -balVal;
+          } else {
+            const openVal = parseFloat(party.openingBalance || 0);
+            signedBal = party.balanceType === 'PAYABLE' ? openVal : -openVal;
+          }
+
+          // Stock inward purchase increases PAYABLE (+netAmount)
+          const signedAfterInward = signedBal + netAmount;
+          const newBalAfterInward = Math.abs(signedAfterInward);
+          const balTypeAfterInward = signedAfterInward >= 0 ? 'PAYABLE' : 'RECEIVABLE';
 
           await tx.partyLedger.create({
             data: {
@@ -331,13 +374,34 @@ export async function POST(request) {
               voucherNo: purchaseNo,
               voucherType: 'KIRANA_STOCK_INWARD',
               debit: 0,
-              credit: due,
-              runningBalance: Math.abs(newBalance),
-              balanceType: newBalance >= 0 ? 'PAYABLE' : 'RECEIVABLE',
+              credit: netAmount,
+              runningBalance: newBalAfterInward,
+              balanceType: balTypeAfterInward,
               narration: `Kirana Stock Inward Bill #${purchaseNo} from ${supplierName}`,
               referenceId: purchaseRecord.id,
             },
           });
+
+          // If paid > 0, record DEBIT for payment (-paid)
+          if (paid > 0) {
+            const signedAfterPay = signedAfterInward - paid;
+            const newBalAfterPay = Math.abs(signedAfterPay);
+            const balTypeAfterPay = signedAfterPay >= 0 ? 'PAYABLE' : 'RECEIVABLE';
+
+            await tx.partyLedger.create({
+              data: {
+                partyId: resolvedPartyId,
+                voucherNo: paymentRecord?.paymentNo || `PAY-${purchaseNo}`,
+                voucherType: 'PAYMENT_MADE',
+                debit: paid,
+                credit: 0,
+                runningBalance: newBalAfterPay,
+                balanceType: balTypeAfterPay,
+                narration: `Payment for Stock Inward #${purchaseNo} via ${paymentMode}`,
+                referenceId: paymentRecord?.id || purchaseRecord.id,
+              },
+            });
+          }
         }
       }
 

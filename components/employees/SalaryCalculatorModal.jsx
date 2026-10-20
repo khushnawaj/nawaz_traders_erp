@@ -47,11 +47,13 @@ export default function SalaryCalculatorModal({ isOpen, onClose, employee, onSuc
   // Allow manual override or default to logged present days
   const activePresentDays = customPresentDays !== null ? parseFloat(customPresentDays || 0) : loggedPresentDays;
 
-  // Advance Balance from ledgers
+  // Advance Balance from ledgers (index 0 is latest entry since ledgers are ordered date: desc)
   const latestLedger = employee?.employeeLedgers && employee.employeeLedgers.length > 0
-    ? employee.employeeLedgers[employee.employeeLedgers.length - 1]
+    ? employee.employeeLedgers[0]
     : null;
-  const totalAdvanceBalance = latestLedger ? Math.abs(parseFloat(latestLedger.runningBalance || 0)) : 0;
+  const currentRunningBal = latestLedger ? parseFloat(latestLedger.runningBalance || 0) : 0;
+  // Positive running balance means advance owed by employee to business
+  const totalAdvanceBalance = Math.max(0, currentRunningBal);
 
   // Salary Calculations
   const baseSalaryNum = parseFloat(employee?.baseSalary || 30000);

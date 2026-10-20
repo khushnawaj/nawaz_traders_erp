@@ -16,10 +16,11 @@ export async function GET(req) {
     const todayEnd = new Date();
     todayEnd.setHours(23, 59, 59, 999);
 
-    // 1. Today's Purchases
+    // 1. Today's Purchases (excluding CANCELLED)
     const todayPurchases = await prisma.purchase.aggregate({
       where: {
         date: { gte: todayStart, lte: todayEnd },
+        status: { not: 'CANCELLED' },
       },
       _sum: {
         netAmount: true,
@@ -31,17 +32,19 @@ export async function GET(req) {
       where: {
         purchase: {
           date: { gte: todayStart, lte: todayEnd },
+          status: { not: 'CANCELLED' },
         },
       },
       _sum: {
-        displayQuantity: true,
+        netWeightKg: true,
       },
     });
 
-    // 2. Today's Sales
+    // 2. Today's Sales (excluding CANCELLED)
     const todaySales = await prisma.sale.aggregate({
       where: {
         date: { gte: todayStart, lte: todayEnd },
+        status: { not: 'CANCELLED' },
       },
       _sum: {
         netAmount: true,
@@ -53,14 +56,15 @@ export async function GET(req) {
       where: {
         sale: {
           date: { gte: todayStart, lte: todayEnd },
+          status: { not: 'CANCELLED' },
         },
       },
       _sum: {
-        displayQuantity: true,
+        netWeightKg: true,
       },
     });
 
-    // 3. Receivables & Payables from Party stats service
+    // 3. Receivables & Payables from Party stats service (live running balances)
     const partyStats = await getPartySummaryStats();
 
     // 4. Pending Salary Advances
@@ -69,18 +73,25 @@ export async function GET(req) {
     });
 
     // 5. Asset counts
-    const warehouseCount = await prisma.godown.count();
-    const vehicleCount = await prisma.vehicle.count();
-    const staffCount = await prisma.employee.count();
+    const warehouseCount = await prisma.godown.count({ where: { status: 'ACTIVE' } });
+    const vehicleCount = await prisma.vehicle.count({ where: { status: 'ACTIVE' } });
+    const staffCount = await prisma.employee.count({ where: { status: 'ACTIVE' } });
+
+    // Canonical Quintal conversion: 1 Quintal = 100 KG
+    const purchasesTodayKg = parseFloat(todayPurchaseItems._sum.netWeightKg || 0);
+    const purchasesTodayQuintal = Math.round((purchasesTodayKg / 100) * 100) / 100;
+
+    const salesTodayKg = parseFloat(todaySaleItems._sum.netWeightKg || 0);
+    const salesTodayQuintal = Math.round((salesTodayKg / 100) * 100) / 100;
 
     return NextResponse.json({
       success: true,
       stats: {
         purchasesTodayAmount: parseFloat(todayPurchases._sum.netAmount || 0),
-        purchasesTodayQuintal: parseFloat(todayPurchaseItems._sum.displayQuantity || 0),
+        purchasesTodayQuintal,
         purchasesTodayCount: todayPurchases._count.id || 0,
         salesTodayAmount: parseFloat(todaySales._sum.netAmount || 0),
-        salesTodayQuintal: parseFloat(todaySaleItems._sum.displayQuantity || 0),
+        salesTodayQuintal,
         salesTodayCount: todaySales._count.id || 0,
         totalReceivables: parseFloat(partyStats.totalReceivables || 0),
         totalPayables: parseFloat(partyStats.totalPayables || 0),

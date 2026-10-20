@@ -164,19 +164,17 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
   const labour = parseFloat(formData.labourCharges) || 0;
   const isLabourDeductedFromFarmer = formData.labourPaidBy === 'FARMER';
   const labourDeduction = isLabourDeductedFromFarmer ? labour : 0;
-  const labourAddition = !isLabourDeductedFromFarmer ? labour : 0;
 
   const gst = parseFloat(formData.gstAmount) || 0;
   const other = parseFloat(formData.otherExpenses) || 0;
   const deductions = parseFloat(formData.totalDeductions) || 0;
 
   const totalDeductions = deductions + labourDeduction;
-  const totalAdditions = gst + other + labourAddition;
-
-  const netAmount = grossCropValue + totalAdditions - totalDeductions;
+  // Net Payable to Farmer = Gross Crop Value - Deductions (Moisture, Bag, Farmer Palledari)
+  const netAmount = Math.max(0, grossCropValue - totalDeductions);
 
   const advance = parseFloat(formData.advancePaid) || 0;
-  const dueAmount = netAmount - advance;
+  const dueAmount = Math.max(0, netAmount - advance);
 
   const selectedUnit = units.find((u) => u.id === formData.unitId)?.code || 'QTL';
 
@@ -236,17 +234,17 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-      <div className="glass-modal rounded-3xl max-w-2xl w-full shadow-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 animate-in fade-in zoom-in duration-200 text-slate-900 dark:text-white my-8 max-h-[90vh] flex flex-col">
+    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+      <div className="glass-modal rounded-2xl sm:rounded-3xl max-w-2xl w-full shadow-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 animate-in fade-in zoom-in duration-200 text-slate-900 dark:text-white my-auto max-h-[94vh] flex flex-col">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-emerald-700/40 bg-gradient-to-r from-emerald-900 via-emerald-800 to-slate-900 text-white flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center font-semibold shadow-md">
-              <Wheat className="w-5 h-5" />
+        <div className="p-3.5 sm:p-5 border-b border-emerald-700/40 bg-gradient-to-r from-emerald-900 via-emerald-800 to-slate-900 text-white flex items-center justify-between">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center font-semibold shadow-md">
+              <Wheat className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div>
-              <h2 className="font-semibold text-base sm:text-lg text-white">Record Crop Purchase Voucher</h2>
-              <p className="text-xs text-emerald-200/80 font-normal">Procurement Voucher, Palledari Charges & Settlement</p>
+              <h2 className="font-semibold text-sm sm:text-lg text-white">Record Crop Purchase Voucher</h2>
+              <p className="text-[10px] sm:text-xs text-emerald-200/80 font-normal">Procurement Voucher, Palledari Charges & Settlement</p>
             </div>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition hover:scale-105">
@@ -255,7 +253,7 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
         </div>
 
         {/* Body Content */}
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
+        <form onSubmit={handleSubmit} className="p-3.5 sm:p-6 space-y-3.5 sm:space-y-4 overflow-y-auto flex-1">
           {/* Purchase Date & Farmer Selection Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -628,10 +626,17 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
               </div>
             )}
 
-            {totalAdditions > 0 && (
-              <div className="flex items-center justify-between text-xs text-slate-300 font-normal">
-                <span>+ Taxes / Additions:</span>
-                <span className="font-semibold text-emerald-400">+₹{totalAdditions.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+            {!isLabourDeductedFromFarmer && labour > 0 && (
+              <div className="flex items-center justify-between text-xs text-emerald-300 font-normal">
+                <span>Palledari Labour (Borne by Nawaz Traders):</span>
+                <span className="font-semibold text-emerald-400">₹{labour.toLocaleString('en-IN', { minimumFractionDigits: 2 })} (Paid by Buyer)</span>
+              </div>
+            )}
+
+            {gst > 0 && (
+              <div className="flex items-center justify-between text-xs text-slate-400 font-normal">
+                <span>Mandi Shulk / Tax (Borne by Nawaz Traders):</span>
+                <span className="font-semibold text-slate-300">₹{gst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
               </div>
             )}
 
@@ -711,18 +716,18 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
           </div>
 
           {/* Footer Submit Buttons */}
-          <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-200 dark:border-slate-800">
+          <div className="pt-3 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-3 border-t border-slate-200 dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-2xl transition"
+              className="w-full sm:w-auto px-4 py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-2xl transition text-center"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white font-semibold text-xs shadow-md transition flex items-center gap-2 disabled:opacity-50"
+              className="w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white font-semibold text-xs shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50 min-h-[42px]"
             >
               {submitting ? 'Saving Voucher...' : 'Save Crop Purchase Voucher'}
             </button>

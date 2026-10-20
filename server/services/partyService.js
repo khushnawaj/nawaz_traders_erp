@@ -7,7 +7,17 @@ import Decimal from 'decimal.js';
 export async function getPartySummaryStats() {
   const parties = await prisma.party.findMany({
     where: { status: 'ACTIVE' },
-    select: { openingBalance: true, balanceType: true, roles: true },
+    select: {
+      id: true,
+      openingBalance: true,
+      balanceType: true,
+      roles: true,
+      ledgerEntries: {
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { runningBalance: true, balanceType: true },
+      },
+    },
   });
 
   let totalReceivables = new Decimal(0);
@@ -16,15 +26,18 @@ export async function getPartySummaryStats() {
   let riceMillCount = 0;
 
   for (const p of parties) {
-    const bal = new Decimal(p.openingBalance || 0);
-    if (p.balanceType === 'RECEIVABLE') {
+    const latest = p.ledgerEntries?.[0];
+    const bal = new Decimal(latest ? latest.runningBalance : p.openingBalance || 0);
+    const balType = latest ? latest.balanceType : p.balanceType;
+
+    if (balType === 'RECEIVABLE') {
       totalReceivables = totalReceivables.plus(bal);
     } else {
       totalPayables = totalPayables.plus(bal);
     }
 
-    if (p.roles.includes('FARMER')) farmerCount++;
-    if (p.roles.includes('RICE_MILL')) riceMillCount++;
+    if (p.roles?.includes('FARMER')) farmerCount++;
+    if (p.roles?.includes('RICE_MILL')) riceMillCount++;
   }
 
   return {
@@ -37,7 +50,7 @@ export async function getPartySummaryStats() {
 }
 
 /**
- * Get paginated & filtered list of parties
+ * Get paginated & filtered list of parties with live current balances
  */
 export async function getAllParties({ search = '', role = '', status = 'ACTIVE' } = {}) {
   const where = {
@@ -61,10 +74,24 @@ export async function getAllParties({ search = '', role = '', status = 'ACTIVE' 
 
   const parties = await prisma.party.findMany({
     where,
+    include: {
+      ledgerEntries: {
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { runningBalance: true, balanceType: true },
+      },
+    },
     orderBy: { createdAt: 'desc' },
   });
 
-  return parties;
+  return parties.map((p) => {
+    const latest = p.ledgerEntries?.[0];
+    return {
+      ...p,
+      currentBalance: latest ? parseFloat(latest.runningBalance) : parseFloat(p.openingBalance || 0),
+      currentBalanceType: latest ? latest.balanceType : p.balanceType,
+    };
+  });
 }
 
 /**

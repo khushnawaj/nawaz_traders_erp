@@ -6,9 +6,9 @@ Production-oriented **Grain Trading ERP** built for **Nawaz Traders**, managing 
 
 ---
 
-## 📚 Complete Project Documentation
-For detailed architectural overview, UI design guidelines, glassmorphism tokens, and database transaction flows, please read:
-👉 **[`PROJECT_DOCUMENTATION.md`](./PROJECT_DOCUMENTATION.md)**
+## 📚 Documentation & Project Handover
+* 👉 **[`HANDOVER.md`](./HANDOVER.md)**: **Official Owner Handover, Access Credentials & Operations Guide**
+* 👉 **[`PROJECT_DOCUMENTATION.md`](./PROJECT_DOCUMENTATION.md)**: Architectural Overview, Schema & Financial Logic
 
 ---
 

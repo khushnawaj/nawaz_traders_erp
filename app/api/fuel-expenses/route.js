@@ -96,27 +96,25 @@ export async function POST(request) {
         });
 
         if (vendor) {
-          const currentBal = new Decimal(vendor.openingBalance || 0);
-          let newBal = currentBal;
-          let newBalType = vendor.balanceType;
+          const currentPartyLedger = await tx.partyLedger.findFirst({
+            where: { partyId: vendorId },
+            orderBy: { createdAt: 'desc' },
+          });
 
-          if (vendor.balanceType === 'PAYABLE') {
-            newBal = currentBal.plus(totalAmtDecimal);
+          // Signed convention: PAYABLE is positive (+), RECEIVABLE is negative (-)
+          let signedBal = new Decimal(0);
+          if (currentPartyLedger) {
+            const balVal = new Decimal(currentPartyLedger.runningBalance || 0);
+            signedBal = currentPartyLedger.balanceType === 'PAYABLE' ? balVal : balVal.negated();
           } else {
-            newBal = currentBal.minus(totalAmtDecimal);
-            if (newBal.isNegative()) {
-              newBal = newBal.abs();
-              newBalType = 'PAYABLE';
-            }
+            const openVal = new Decimal(vendor.openingBalance || 0);
+            signedBal = vendor.balanceType === 'PAYABLE' ? openVal : openVal.negated();
           }
 
-          await tx.party.update({
-            where: { id: vendorId },
-            data: {
-              openingBalance: newBal.toNumber(),
-              balanceType: newBalType,
-            },
-          });
+          // We owe fuel pump (+totalAmtDecimal)
+          const newSignedBal = signedBal.plus(totalAmtDecimal);
+          const newBal = newSignedBal.abs();
+          const newBalType = newSignedBal.greaterThanOrEqualTo(0) ? 'PAYABLE' : 'RECEIVABLE';
 
           await tx.partyLedger.create({
             data: {

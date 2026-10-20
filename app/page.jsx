@@ -299,7 +299,17 @@ export default function HomePage() {
           </h3>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+          <Link
+            href="/kirana"
+            className="p-3 rounded-2xl bg-[#70161E]/10 hover:bg-[#70161E]/20 dark:bg-[#70161E]/20 dark:hover:bg-[#70161E]/30 border border-[#70161E]/30 text-[#70161E] dark:text-rose-300 font-extrabold text-xs transition flex flex-col items-center gap-2 text-center group font-outfit shadow-sm"
+          >
+            <div className="p-2 rounded-xl bg-[#70161E] text-white">
+              <Store className="w-4 h-4" />
+            </div>
+            <span>Kirana POS &amp; Khata</span>
+          </Link>
+
           <Link
             href="/farmers"
             className="p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-900/60 dark:hover:bg-slate-800/60 border border-slate-200/60 dark:border-slate-800/60 text-slate-800 dark:text-slate-200 font-bold text-xs transition flex flex-col items-center gap-2 text-center group font-outfit"

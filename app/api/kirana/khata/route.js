@@ -97,19 +97,22 @@ export async function GET(request) {
       const paidAtTimeOfSale = parseFloat(sale.paidAmount || 0);
       const netUdhaarAdded = parseFloat(sale.dueAmount || 0);
 
-      cust.totalUdhaarTaken += saleAmount;
-      cust.totalJamaPaid += paidAtTimeOfSale;
+      // Only count credit/udhaar sales towards totalUdhaarTaken
+      if (sale.paymentMode === 'CREDIT' || netUdhaarAdded > 0) {
+        cust.totalUdhaarTaken += saleAmount;
+        cust.totalJamaPaid += paidAtTimeOfSale;
+      }
       cust.currentBalance += netUdhaarAdded;
       cust.lastTransactionDate = sale.createdAt;
 
-      // Add Credit Bill entry to customer's passbook
+      // Add Bill entry to customer's passbook
       cust.ledger.push({
         id: sale.id,
         date: sale.createdAt,
         type: sale.paymentMode === 'CREDIT' ? 'UDHAAR_SALE' : 'CASH_SALE',
         billNo: sale.billNo,
         particulars: sale.items?.map((i) => `${i.name || i.product?.name} (${i.quantity} ${i.unit})`).join(', ') || 'Grocery Sale',
-        debitAmount: saleAmount, // Udhaar Taken
+        debitAmount: sale.paymentMode === 'CREDIT' ? saleAmount : 0, // Udhaar Taken
         creditAmount: paidAtTimeOfSale, // Paid
         dueAdded: netUdhaarAdded,
         runningBalance: cust.currentBalance,
@@ -203,17 +206,37 @@ export async function POST(request) {
           },
         });
 
-        // Deduct balance from party ledger
-        const partyBal = party.balanceType === 'RECEIVABLE'
-          ? parseFloat(party.openingBalance || 0)
-          : -parseFloat(party.openingBalance || 0);
-        const newBal = partyBal - parsedAmount;
+        // Post to Party Ledger
+        const currentPartyLedger = await prisma.partyLedger.findFirst({
+          where: { partyId },
+          orderBy: { createdAt: 'desc' },
+        });
 
-        await prisma.party.update({
-          where: { id: partyId },
+        // Signed convention: RECEIVABLE is positive (+), PAYABLE is negative (-)
+        let signedBal = 0;
+        if (currentPartyLedger) {
+          const balVal = parseFloat(currentPartyLedger.runningBalance || 0);
+          signedBal = currentPartyLedger.balanceType === 'RECEIVABLE' ? balVal : -balVal;
+        } else {
+          const openVal = parseFloat(party.openingBalance || 0);
+          signedBal = party.balanceType === 'RECEIVABLE' ? openVal : -openVal;
+        }
+
+        const newSignedBal = signedBal - parsedAmount;
+        const newBal = Math.abs(newSignedBal);
+        const balType = newSignedBal >= 0 ? 'RECEIVABLE' : 'PAYABLE';
+
+        await prisma.partyLedger.create({
           data: {
-            openingBalance: Math.abs(newBal),
-            balanceType: newBal >= 0 ? 'RECEIVABLE' : 'PAYABLE',
+            partyId,
+            voucherNo: paymentNo,
+            voucherType: 'PAYMENT_RECEIVED',
+            debit: 0,
+            credit: parsedAmount,
+            runningBalance: newBal,
+            balanceType: balType,
+            narration: notes ? `Kirana Store Udhaar Jama: ${notes}` : 'Kirana Store Udhaar Recovery Payment',
+            referenceId: createdTxn.id,
           },
         });
       }

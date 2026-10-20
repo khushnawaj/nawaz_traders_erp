@@ -299,24 +299,17 @@ export default function PurchaseDetailPage() {
                 <span className="font-bold text-slate-900 dark:text-white print:text-black">{formatCurrency(purchase.grossAmount)}</span>
               </div>
 
-              {parseFloat(purchase.labourCharges) > 0 && (
-                <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold">
-                  <span>+ Palledari / Labour Pay:</span>
-                  <span className="font-bold">+₹{parseFloat(purchase.labourCharges).toFixed(2)}</span>
+              {parseFloat(purchase.totalDeductions) > 0 && (
+                <div className="flex justify-between text-rose-600 dark:text-rose-400 font-semibold">
+                  <span>- Total Deductions (Moisture/Bag/Palledari):</span>
+                  <span className="font-bold">-₹{parseFloat(purchase.totalDeductions).toFixed(2)}</span>
                 </div>
               )}
 
               {parseFloat(purchase.gstAmount) > 0 && (
-                <div className="flex justify-between text-slate-600 dark:text-slate-400 font-semibold">
-                  <span>+ Mandi Tax / GST:</span>
-                  <span className="font-bold">+₹{parseFloat(purchase.gstAmount).toFixed(2)}</span>
-                </div>
-              )}
-
-              {parseFloat(purchase.totalDeductions) > 0 && (
-                <div className="flex justify-between text-rose-600 dark:text-rose-400 font-semibold">
-                  <span>- Total Deductions (Moisture/Katta):</span>
-                  <span className="font-bold">-₹{parseFloat(purchase.totalDeductions).toFixed(2)}</span>
+                <div className="flex justify-between text-slate-500 font-medium text-[11px]">
+                  <span>Mandi Cess / Tax (Borne by Nawaz Traders):</span>
+                  <span className="font-bold">₹{parseFloat(purchase.gstAmount).toFixed(2)}</span>
                 </div>
               )}
 

@@ -407,30 +407,61 @@ export default function Navbar() {
                     </Link>
                   </div>
                 ) : (
-                  CATEGORIZED_NAV.map((cat) => (
-                    <div key={cat.category} className="space-y-1">
-                      <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-2">{cat.category}</div>
-                      {cat.items.map((item) => {
-                        const Icon = item.icon;
-                        const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
-                        return (
-                          <Link
-                            key={item.href}
-                            href={item.href}
-                            onClick={() => setMobileMenuOpen(false)}
-                            className={`flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition ${
-                              isActive
-                                ? 'bg-emerald-600 text-white font-semibold shadow-sm'
-                                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                            }`}
-                          >
-                            <Icon className="w-4 h-4 shrink-0" />
-                            <span>{item.label}</span>
-                          </Link>
-                        );
-                      })}
+                  <>
+                    {/* Primary Mobile Launchers */}
+                    <div className="grid grid-cols-2 gap-2 pb-2">
+                      <Link
+                        href="/"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={`flex items-center gap-2 p-2.5 rounded-xl text-xs font-bold transition ${
+                          pathname === '/'
+                            ? 'bg-emerald-600 text-white shadow-md'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-slate-750'
+                        }`}
+                      >
+                        <Home className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span>Dashboard</span>
+                      </Link>
+
+                      <Link
+                        href="/kirana"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={`flex items-center gap-2 p-2.5 rounded-xl text-xs font-extrabold transition ${
+                          pathname.startsWith('/kirana')
+                            ? 'bg-[#70161E] text-white shadow-md'
+                            : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/50'
+                        }`}
+                      >
+                        <Store className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span>Kirana POS</span>
+                      </Link>
                     </div>
-                  ))
+
+                    {CATEGORIZED_NAV.map((cat) => (
+                      <div key={cat.category} className="space-y-1">
+                        <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-2">{cat.category}</div>
+                        {cat.items.map((item) => {
+                          const Icon = item.icon;
+                          const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+                          return (
+                            <Link
+                              key={item.href}
+                              href={item.href}
+                              onClick={() => setMobileMenuOpen(false)}
+                              className={`flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition ${
+                                isActive
+                                  ? 'bg-emerald-600 text-white font-semibold shadow-sm'
+                                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                              }`}
+                            >
+                              <Icon className="w-4 h-4 shrink-0" />
+                              <span>{item.label}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </>
                 )}
               </div>
             </div>
@@ -439,7 +470,7 @@ export default function Navbar() {
               {mounted && (
                 <button
                   onClick={toggleTheme}
-                  className="w-full py-2 px-3 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-amber-400 rounded-xl text-xs font-medium flex items-center justify-between transition"
+                  className="w-full py-2.5 px-3 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-amber-400 rounded-xl text-xs font-semibold flex items-center justify-between transition active:scale-95"
                 >
                   <span>Theme: {currentTheme === 'dark' ? 'Dark Mode' : 'Light Mode'}</span>
                   {currentTheme === 'dark' ? <Sun className="w-4 h-4 shrink-0 text-amber-400" /> : <Moon className="w-4 h-4 shrink-0 text-indigo-600" />}
@@ -452,49 +483,70 @@ export default function Navbar() {
       )}
 
       {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-slate-800/80 py-2 px-3 flex items-center justify-around z-30 shadow-2xl">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-slate-800/80 py-1.5 px-2 flex items-center justify-around z-30 shadow-2xl safe-area-pb">
         {user?.role === 'FARMER' ? (
           <>
-            <Link href="/portal/farmer" className="flex flex-col items-center justify-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+            <Link href="/portal/farmer" className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-bold text-amber-600 dark:text-amber-400">
               <Wheat className="w-5 h-5" /> Kisan Portal
             </Link>
-            <Link href="/settings?tab=profile" className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-400">
+            <Link href="/settings?tab=profile" className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium text-slate-600 dark:text-slate-400">
               <User className="w-5 h-5 text-emerald-500" /> Profile
             </Link>
           </>
         ) : ['EMPLOYEE', 'DRIVER'].includes(user?.role) ? (
           <>
-            <Link href="/portal/employee" className="flex flex-col items-center justify-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+            <Link href="/portal/employee" className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
               <UserCheck className="w-5 h-5" /> Staff Portal
             </Link>
-            <Link href="/settings?tab=profile" className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-400">
+            <Link href="/settings?tab=profile" className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium text-slate-600 dark:text-slate-400">
               <User className="w-5 h-5 text-emerald-500" /> Profile
             </Link>
           </>
         ) : (
           <>
-            <Link href="/" className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-400">
-              <Home className="w-5 h-5 text-emerald-600 dark:text-emerald-400" /> Home
+            <Link
+              href="/"
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl text-[10px] font-semibold transition ${
+                pathname === '/' ? 'text-emerald-600 dark:text-emerald-400 font-extrabold' : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Home className="w-4 h-4" /> Home
             </Link>
 
-            <Link href="/farmers" className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-400">
-              <Wheat className="w-5 h-5 text-amber-500" /> Farmers
+            <Link
+              href="/kirana"
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl text-[10px] font-semibold transition ${
+                pathname.startsWith('/kirana') ? 'text-[#70161E] dark:text-rose-400 font-extrabold' : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Store className="w-4 h-4" /> Store
             </Link>
 
             {/* FAB Quick Action Trigger */}
             <button
               onClick={() => setFabOpen(!fabOpen)}
-              className="w-12 h-12 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-600/40 -mt-6 border-2 border-white dark:border-slate-950 transition transform hover:scale-105"
+              className="w-11 h-11 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-600/40 -mt-5 border-2 border-white dark:border-slate-950 transition transform active:scale-95"
+              aria-label="Quick Action Menu"
             >
-              <Plus className={`w-6 h-6 transition-transform ${fabOpen ? 'rotate-45' : ''}`} />
+              <Plus className={`w-5 h-5 transition-transform ${fabOpen ? 'rotate-45' : ''}`} />
             </button>
 
-            <Link href="/parties" className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-400">
-              <Users className="w-5 h-5 text-emerald-500" /> Parties
+            <Link
+              href="/farmers"
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl text-[10px] font-semibold transition ${
+                pathname === '/farmers' ? 'text-amber-600 dark:text-amber-400 font-extrabold' : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Wheat className="w-4 h-4" /> Farmers
             </Link>
 
-            <Link href="/purchases" className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-400">
-              <ShoppingBag className="w-5 h-5 text-rose-500" /> Invoices
+            <Link
+              href="/parties"
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl text-[10px] font-semibold transition ${
+                pathname === '/parties' ? 'text-emerald-600 dark:text-emerald-400 font-extrabold' : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Users className="w-4 h-4" /> Parties
             </Link>
           </>
         )}

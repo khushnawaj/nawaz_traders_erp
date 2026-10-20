@@ -51,7 +51,7 @@ export async function createPurchase(data) {
   const labourCharges = new Decimal(data.labourCharges || 0);
   const labourPaidBy = data.labourPaidBy || 'FARMER'; // FARMER (deduct from farmer) or BUYER (borne by buyer)
 
-  // Mandi Tax / GST calculation (default 1.5% Mandi Tax if mandiTaxPercent provided, else use gstAmount directly)
+  // Mandi Tax / GST (statutory market cess paid by buyer or accounted separately)
   let gstAmount = new Decimal(data.gstAmount || 0);
   if (data.mandiTaxPercent && parseFloat(data.mandiTaxPercent) > 0) {
     const taxRate = new Decimal(data.mandiTaxPercent).dividedBy(100);
@@ -63,16 +63,13 @@ export async function createPurchase(data) {
 
   // Palledari/Labour charged to farmer is deducted from Gross Crop Value to get Net Farmer Payable
   const labourDeduction = labourPaidBy === 'FARMER' ? labourCharges : new Decimal(0);
-  const labourAddition = labourPaidBy === 'BUYER' ? labourCharges : new Decimal(0);
 
+  // Net Amount Payable to Farmer = Gross Crop Value - Deductions (Moisture, Gunny Bag, Farmer Labour)
   const totalDeductions = baseDeductions.plus(labourDeduction);
-  const totalCharges = gstAmount.plus(otherExpenses).plus(labourAddition);
-
-  // Net Amount Payable to Farmer = Gross Crop Value + Additions - Deductions (including Palledari)
-  const netAmount = grossAmount.plus(totalCharges).minus(totalDeductions);
+  const netAmount = Decimal.max(0, grossAmount.minus(totalDeductions));
 
   const advancePaid = new Decimal(data.advancePaid || 0);
-  const dueAmount = netAmount.minus(advancePaid);
+  const dueAmount = Decimal.max(0, netAmount.minus(advancePaid));
 
   let paymentStatus = 'UNPAID';
   if (dueAmount.lessThanOrEqualTo(0)) {
@@ -129,9 +126,20 @@ export async function createPurchase(data) {
       orderBy: { createdAt: 'desc' },
     });
 
-    const prevBal = new Decimal(currentPartyLedger ? currentPartyLedger.runningBalance : party.openingBalance || 0);
-    // Purchases increase Payable amount to Farmer
-    const newBalAfterPurchase = prevBal.plus(netAmount);
+    // Signed balance convention: PAYABLE is positive (+), RECEIVABLE is negative (-)
+    let signedBal = new Decimal(0);
+    if (currentPartyLedger) {
+      const balVal = new Decimal(currentPartyLedger.runningBalance || 0);
+      signedBal = currentPartyLedger.balanceType === 'PAYABLE' ? balVal : balVal.negated();
+    } else {
+      const openVal = new Decimal(party.openingBalance || 0);
+      signedBal = party.balanceType === 'PAYABLE' ? openVal : openVal.negated();
+    }
+
+    // Purchases increase Payable amount to Farmer (+netAmount)
+    const signedAfterPurchase = signedBal.plus(netAmount);
+    const newBalAfterPurchase = signedAfterPurchase.abs();
+    const balTypeAfterPurchase = signedAfterPurchase.greaterThanOrEqualTo(0) ? 'PAYABLE' : 'RECEIVABLE';
 
     await tx.partyLedger.create({
       data: {
@@ -141,11 +149,13 @@ export async function createPurchase(data) {
         debit: 0.0,
         credit: netAmount.toNumber(),
         runningBalance: newBalAfterPurchase.toNumber(),
-        balanceType: 'PAYABLE',
+        balanceType: balTypeAfterPurchase,
         narration: `Crop Purchase: ${displayQty.toString()} ${unit?.code || 'QTL'} (Ref: ${purchaseNo})`,
         referenceId: purchase.id,
       },
     });
+
+    let currentSignedBal = signedAfterPurchase;
 
     // 4. Record Advance Payment if Advance Paid > 0
     if (advancePaid.greaterThan(0)) {
@@ -164,7 +174,10 @@ export async function createPurchase(data) {
         },
       });
 
-      const newBalAfterAdvance = newBalAfterPurchase.minus(advancePaid);
+      // Advance payment reduces Payable (-advancePaid)
+      currentSignedBal = currentSignedBal.minus(advancePaid);
+      const newBalAfterAdvance = currentSignedBal.abs();
+      const balTypeAfterAdvance = currentSignedBal.greaterThanOrEqualTo(0) ? 'PAYABLE' : 'RECEIVABLE';
 
       await tx.partyLedger.create({
         data: {
@@ -174,7 +187,7 @@ export async function createPurchase(data) {
           debit: advancePaid.toNumber(),
           credit: 0.0,
           runningBalance: newBalAfterAdvance.toNumber(),
-          balanceType: newBalAfterAdvance.greaterThanOrEqualTo(0) ? 'PAYABLE' : 'RECEIVABLE',
+          balanceType: balTypeAfterAdvance,
           narration: `Advance Payment for ${purchaseNo}`,
           referenceId: payment.id,
         },
@@ -237,16 +250,19 @@ export async function createPurchase(data) {
         });
 
         // Add PartyLedger entry showing Store Udhaar Reimbursement Settlement
-        const finalBalAfterSettle = newBalAfterPurchase.minus(advancePaid).minus(settleAmt);
+        currentSignedBal = currentSignedBal.minus(new Decimal(settleAmt));
+        const finalBalAfterSettle = currentSignedBal.abs();
+        const balTypeAfterSettle = currentSignedBal.greaterThanOrEqualTo(0) ? 'PAYABLE' : 'RECEIVABLE';
+
         await tx.partyLedger.create({
           data: {
             partyId,
-            voucherNo: jamaTxnNo,
+            voucherNo: jamaPaymentNo,
             voucherType: 'STORE_ADVANCE_SETTLEMENT',
             debit: settleAmt,
             credit: 0.0,
             runningBalance: finalBalAfterSettle.toNumber(),
-            balanceType: finalBalAfterSettle.greaterThanOrEqualTo(0) ? 'PAYABLE' : 'RECEIVABLE',
+            balanceType: balTypeAfterSettle,
             narration: `Kirana Store Udhaar Advance settled & reimbursed against Crop Purchase #${purchaseNo}`,
             referenceId: purchase.id,
           },
@@ -378,9 +394,15 @@ export async function cancelPurchase(purchaseId) {
       orderBy: { createdAt: 'desc' },
     });
 
-    const prevBal = new Decimal(currentPartyLedger ? currentPartyLedger.runningBalance : 0);
+    let signedBal = new Decimal(0);
+    if (currentPartyLedger) {
+      const balVal = new Decimal(currentPartyLedger.runningBalance || 0);
+      signedBal = currentPartyLedger.balanceType === 'PAYABLE' ? balVal : balVal.negated();
+    }
     const cancelAmt = new Decimal(purchase.netAmount);
-    const newBal = prevBal.minus(cancelAmt);
+    const newSignedBal = signedBal.minus(cancelAmt);
+    const newBal = newSignedBal.abs();
+    const balType = newSignedBal.greaterThanOrEqualTo(0) ? 'PAYABLE' : 'RECEIVABLE';
 
     await tx.partyLedger.create({
       data: {
@@ -390,7 +412,7 @@ export async function cancelPurchase(purchaseId) {
         debit: cancelAmt.toNumber(),
         credit: 0.0,
         runningBalance: newBal.toNumber(),
-        balanceType: newBal.greaterThanOrEqualTo(0) ? 'PAYABLE' : 'RECEIVABLE',
+        balanceType: balType,
         narration: `Reversal of Canceled Purchase Voucher ${purchase.purchaseNo}`,
         referenceId: purchase.id,
         status: 'POSTED',

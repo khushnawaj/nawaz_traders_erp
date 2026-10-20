@@ -72,7 +72,7 @@ export async function POST(request, context) {
       const voucherNo = `SAL-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
       // 1. Post SALARY_CREDIT (Gross Salary Earned)
-      const creditBal = currentBal.minus(new Decimal(grossSalaryNum));
+      const balAfterCredit = currentBal.minus(new Decimal(grossSalaryNum));
       const salaryEntry = await tx.employeeLedger.create({
         data: {
           employeeId,
@@ -80,32 +80,24 @@ export async function POST(request, context) {
           type: 'SALARY_CREDIT',
           debit: 0.0,
           credit: grossSalaryNum,
-          runningBalance: creditBal.toNumber(),
-          narration: `Monthly Salary Credit (${monthLabel || 'Current Month'}) — ${presentDays} Days Present, ${overtimeHours}h OT`,
+          runningBalance: balAfterCredit.toNumber(),
+          narration: `Monthly Salary Credit (${monthLabel || 'Current Month'}) — ${presentDays} Days Present, ${overtimeHours}h OT. Advance Adjusted: ₹${advanceDeductionNum}`,
         },
       });
 
-      currentBal = creditBal;
+      currentBal = balAfterCredit;
 
-      // 2. If Advance Deduction was adjusted
+      // 2. Mark any approved AdvanceRequests as SETTLED
       if (advanceDeductionNum > 0) {
-        currentBal = currentBal.minus(new Decimal(advanceDeductionNum));
-        await tx.employeeLedger.create({
-          data: {
-            employeeId,
-            voucherNo: `${voucherNo}-ADV`,
-            type: 'ADVANCE_ADJUSTED',
-            debit: 0.0,
-            credit: advanceDeductionNum,
-            runningBalance: currentBal.toNumber(),
-            narration: `Advance Deduction Adjusted against ${monthLabel || 'Monthly Salary'}`,
-          },
+        await tx.advanceRequest.updateMany({
+          where: { employeeId, requestType: 'STAFF', status: 'APPROVED' },
+          data: { status: 'SETTLED', notes: `Adjusted against salary for ${monthLabel || 'month'}` },
         });
       }
 
       // 3. Post Net Cash/Bank Payout (Debit)
       if (netPayableNum > 0) {
-        currentBal = currentBal.plus(new Decimal(netPayableNum));
+        const balAfterPayout = currentBal.plus(new Decimal(netPayableNum));
         await tx.employeeLedger.create({
           data: {
             employeeId,
@@ -113,8 +105,22 @@ export async function POST(request, context) {
             type: 'SALARY_DISBURSED',
             debit: netPayableNum,
             credit: 0.0,
-            runningBalance: currentBal.toNumber(),
+            runningBalance: balAfterPayout.toNumber(),
             narration: `Final Salary Disbursed via ${disbursedMode} (${accountName}) — ${notes || 'Paid in Full'}`,
+          },
+        });
+
+        // Record Cash/Bank outflow in Payments table for Daybook/Cashbook
+        const payNo = `PAY-SAL-${Date.now().toString().slice(-6)}`;
+        await tx.payment.create({
+          data: {
+            paymentNo: payNo,
+            amount: netPayableNum,
+            paymentType: 'PAYMENT_MADE',
+            paymentMode: disbursedMode || 'CASH',
+            accountName: accountName || 'Main Cash Account',
+            notes: `Salary Payout to ${employee.fullName} (${monthLabel || 'Monthly'})`,
+            status: 'POSTED',
           },
         });
       }

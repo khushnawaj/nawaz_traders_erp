@@ -15,6 +15,7 @@
     "db:push": "npx prisma db push",
     "db:migrate": "npx prisma migrate dev",
     "db:seed": "node prisma/seed.js",
+    "db:clean": "node prisma/clean-prefilled.js",
     "db:reset": "npx prisma db push --force-reset && node prisma/seed.js",
     "db:studio": "npx prisma studio",
     "docker:dev": "docker-compose -f docker-compose.dev.yml up -d",

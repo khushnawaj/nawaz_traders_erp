@@ -242,15 +242,15 @@ export default function PartiesPage() {
                   </div>
                 </div>
 
-                {/* Opening Balance Footer */}
+                {/* Current Running Balance Footer */}
                 <div className="mt-5 pt-3 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-xs">
-                  <span className="text-slate-500 dark:text-slate-400 font-medium">Opening Balance:</span>
+                  <span className="text-slate-500 dark:text-slate-400 font-medium">Current Balance:</span>
                   <span
                     className={`font-extrabold ${
-                      party.balanceType === 'RECEIVABLE' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                      (party.currentBalanceType || party.balanceType) === 'RECEIVABLE' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
                     }`}
                   >
-                    {formatCurrency(party.openingBalance)} ({party.balanceType === 'RECEIVABLE' ? 'DR' : 'CR'})
+                    {formatCurrency(party.currentBalance !== undefined ? party.currentBalance : party.openingBalance)} ({(party.currentBalanceType || party.balanceType) === 'RECEIVABLE' ? 'DR' : 'CR'})
                   </span>
                 </div>
               </Link>
