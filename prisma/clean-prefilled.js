@@ -126,6 +126,9 @@ async function cleanPrefilledData() {
       } else {
         console.log('  ℹ️ Standard measurement units (KG, Quintal, Tonne) retained');
       }
+    }, {
+      maxWait: 20000,
+      timeout: 60000,
     });
 
     console.log('\n====================================================');
