@@ -23,8 +23,11 @@ const ROLES_LIST = [
   { id: 'MANAGER', label: 'Mandi & Operations Manager', badgeColor: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20' },
   { id: 'ACCOUNTANT', label: 'Financial Accountant', badgeColor: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' },
   { id: 'OPERATOR', label: 'Data Entry Operator', badgeColor: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20' },
+  { id: 'STORE_MANAGER', label: 'Store Manager / Kirana Cashier', badgeColor: 'bg-rose-600/10 text-rose-700 dark:text-rose-300 border-rose-600/20' },
+  { id: 'DRIVER', label: 'Driver Portal User', badgeColor: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20' },
   { id: 'EMPLOYEE', label: 'Employee Portal User', badgeColor: 'bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/20' },
   { id: 'FARMER', label: 'Farmer Portal User', badgeColor: 'bg-amber-600/10 text-amber-700 dark:text-amber-300 border-amber-600/20' },
+  { id: 'CUSTOMER', label: 'Customer Portal User (Rice Mill / Credit)', badgeColor: 'bg-blue-600/10 text-blue-700 dark:text-blue-300 border-blue-600/20' },
 ];
 
 export default function UserManagementSection() {
@@ -60,7 +63,7 @@ export default function UserManagementSection() {
       const [resUsers, resEmp, resParties] = await Promise.all([
         fetch('/api/users'),
         fetch('/api/employees'),
-        fetch('/api/parties?role=FARMER'),
+        fetch('/api/parties'),
       ]);
 
       const dataUsers = await resUsers.json();
@@ -433,35 +436,76 @@ export default function UserManagementSection() {
                 </select>
               </div>
 
-              {formData.role === 'EMPLOYEE' && (
+              {['EMPLOYEE', 'DRIVER'].includes(formData.role) && (
                 <div className="p-3 rounded-2xl bg-teal-500/10 border border-teal-500/20 space-y-1.5">
-                  <label className="app-label text-teal-700 dark:text-teal-300">Link Employee Record *</label>
+                  <div className="flex items-center justify-between">
+                    <label className="app-label text-teal-700 dark:text-teal-300">
+                      Link Staff / Driver Record {formData.role === 'DRIVER' ? '(Driver)' : '(Employee)'}
+                    </label>
+                  </div>
                   <select
                     value={formData.employeeId}
                     onChange={(e) => setFormData({ ...formData, employeeId: e.target.value })}
                     className="app-select"
                   >
-                    <option value="">-- Select Employee --</option>
-                    {employees.map((emp) => (
-                      <option key={emp.id} value={emp.id}>{emp.fullName} ({emp.employeeCode})</option>
-                    ))}
+                    <option value="">-- Auto-create profile or select existing staff --</option>
+                    {employees
+                      .filter((emp) => formData.role !== 'DRIVER' || emp.role === 'DRIVER' || true)
+                      .map((emp) => (
+                        <option key={emp.id} value={emp.id}>
+                          {emp.fullName} ({emp.employeeCode} • {emp.role})
+                        </option>
+                      ))}
                   </select>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                    If unselected, a new staff profile will automatically be created from the user&apos;s name and phone.
+                  </p>
                 </div>
               )}
 
               {formData.role === 'FARMER' && (
                 <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 space-y-1.5">
-                  <label className="app-label text-amber-700 dark:text-amber-300">Link Farmer Record *</label>
+                  <label className="app-label text-amber-700 dark:text-amber-300">Link Farmer Record</label>
                   <select
                     value={formData.partyId}
                     onChange={(e) => setFormData({ ...formData, partyId: e.target.value })}
                     className="app-select"
                   >
-                    <option value="">-- Select Farmer --</option>
-                    {parties.map((p) => (
-                      <option key={p.id} value={p.id}>{p.name} ({p.partyCode})</option>
-                    ))}
+                    <option value="">-- Auto-create profile or select existing farmer --</option>
+                    {parties
+                      .filter((p) => p.roles?.includes('FARMER'))
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          🌾 {p.name} ({p.partyCode} • {p.phone || 'No Phone'})
+                        </option>
+                      ))}
                   </select>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                    Links login to farmer parchis, procurement weight slips, and payments.
+                  </p>
+                </div>
+              )}
+
+              {formData.role === 'CUSTOMER' && (
+                <div className="p-3 rounded-2xl bg-blue-500/10 border border-blue-500/20 space-y-1.5">
+                  <label className="app-label text-blue-700 dark:text-blue-300">Link Customer / Rice Mill Record</label>
+                  <select
+                    value={formData.partyId}
+                    onChange={(e) => setFormData({ ...formData, partyId: e.target.value })}
+                    className="app-select"
+                  >
+                    <option value="">-- Auto-create profile or select existing customer --</option>
+                    {parties
+                      .filter((p) => !p.roles?.includes('FARMER') || p.roles?.some((r) => ['CUSTOMER', 'RICE_MILL', 'OTHER'].includes(r)))
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          🏢 {p.name} ({p.partyCode} • {p.roles?.join(', ')})
+                        </option>
+                      ))}
+                  </select>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                    Links login to commercial grain sales invoices, store credit bills, and passbook statements.
+                  </p>
                 </div>
               )}
 

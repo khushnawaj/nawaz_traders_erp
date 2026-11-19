@@ -78,7 +78,9 @@ export default function KiranaStoreERPPage() {
   const { theme, setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
-  const [activeTab, setActiveTab] = useState('billing'); // 'billing', 'inward', 'khata', 'employees', 'inventory', 'licenses'
+  const [activeTab, setActiveTab] = useState('billing'); // 'billing', 'inward', 'khata', 'employees', 'inventory', 'licenses', 'analytics'
+  const [currentUser, setCurrentUser] = useState(null);
+  const [analyticsTimeWindow, setAnalyticsTimeWindow] = useState('ALL'); // 'TODAY', 'WEEK', 'MONTH', 'ALL'
   const [products, setProducts] = useState([]);
   const [parties, setParties] = useState([]);
   const [licenses, setLicenses] = useState([]);
@@ -196,7 +198,15 @@ export default function KiranaStoreERPPage() {
     setMounted(true);
     fetchInitialData();
 
-    // Keyboard shortcuts for ERP billing (F2, F3, F4, F5, F8, F9)
+    if (typeof window !== 'undefined') {
+      const searchParams = new URLSearchParams(window.location.search);
+      const tabParam = searchParams.get('tab');
+      if (tabParam && ['billing', 'inward', 'khata', 'employees', 'inventory', 'licenses', 'analytics'].includes(tabParam)) {
+        setActiveTab(tabParam);
+      }
+    }
+
+    // Keyboard shortcuts for ERP billing (F2, F3, F4, F5, F8, F9, F10)
     const handleKeyDown = (e) => {
       if (e.key === 'F2') {
         e.preventDefault();
@@ -216,6 +226,9 @@ export default function KiranaStoreERPPage() {
       } else if (e.key === 'F9') {
         e.preventDefault();
         setActiveTab('licenses');
+      } else if (e.key === 'F10') {
+        e.preventDefault();
+        setActiveTab('analytics');
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -225,14 +238,20 @@ export default function KiranaStoreERPPage() {
   const fetchInitialData = async () => {
     setLoading(true);
     try {
-      const [prodRes, partyRes, licRes, salesRes, khataRes, purRes] = await Promise.all([
+      const [prodRes, partyRes, licRes, salesRes, khataRes, purRes, authRes] = await Promise.all([
         fetch('/api/kirana/products'),
         fetch('/api/parties'),
         fetch('/api/compliance/licenses'),
         fetch('/api/kirana/sales'),
         fetch('/api/kirana/khata'),
         fetch('/api/kirana/purchases'),
+        fetch('/api/auth/me'),
       ]);
+
+      try {
+        const authData = await authRes.json();
+        if (authData.success && authData.user) setCurrentUser(authData.user);
+      } catch (_) {}
 
       const prodData = await prodRes.json();
       const partyData = await partyRes.json();
@@ -889,6 +908,54 @@ export default function KiranaStoreERPPage() {
     return matchesSearch && matchesFilter;
   });
 
+  // Store Analytics computations
+  const now = new Date();
+  const filteredSalesForAnalytics = salesHistory.filter((s) => {
+    if (analyticsTimeWindow === 'ALL') return true;
+    const saleDate = new Date(s.createdAt);
+    if (analyticsTimeWindow === 'TODAY') {
+      return saleDate.toDateString() === now.toDateString();
+    }
+    if (analyticsTimeWindow === 'WEEK') {
+      const oneWeekAgo = new Date();
+      oneWeekAgo.setDate(now.getDate() - 7);
+      return saleDate >= oneWeekAgo;
+    }
+    if (analyticsTimeWindow === 'MONTH') {
+      return saleDate.getMonth() === now.getMonth() && saleDate.getFullYear() === now.getFullYear();
+    }
+    return true;
+  });
+
+  const analyticsTotalRevenue = filteredSalesForAnalytics.reduce((acc, s) => acc + (parseFloat(s.netAmount) || 0), 0);
+  const analyticsCashSales = filteredSalesForAnalytics.filter((s) => s.paymentMode === 'CASH').reduce((acc, s) => acc + (parseFloat(s.netAmount) || 0), 0);
+  const analyticsUpiSales = filteredSalesForAnalytics.filter((s) => s.paymentMode === 'UPI').reduce((acc, s) => acc + (parseFloat(s.netAmount) || 0), 0);
+  const analyticsCreditSales = filteredSalesForAnalytics.filter((s) => s.paymentMode === 'CREDIT').reduce((acc, s) => acc + (parseFloat(s.netAmount) || 0), 0);
+
+  const itemSalesAgg = {};
+  filteredSalesForAnalytics.forEach((s) => {
+    (s.items || []).forEach((item) => {
+      const key = item.productId || item.name || 'Store Item';
+      if (!itemSalesAgg[key]) {
+        itemSalesAgg[key] = {
+          name: item.product?.name || item.name || 'Store Item',
+          category: item.product?.category || 'General Store',
+          unit: item.unit || item.product?.unit || 'Pcs',
+          totalQty: 0,
+          totalRevenue: 0,
+        };
+      }
+      itemSalesAgg[key].totalQty += parseFloat(item.quantity) || 0;
+      itemSalesAgg[key].totalRevenue += parseFloat(item.totalAmount) || 0;
+    });
+  });
+
+  const topFastMovingItems = Object.values(itemSalesAgg)
+    .sort((a, b) => b.totalRevenue - a.totalRevenue)
+    .slice(0, 5);
+
+  const lowStockProducts = products.filter((p) => (parseFloat(p.currentStock) || 0) <= (p.minStockLevel || 10));
+
   return (
     <div className="min-h-screen bg-slate-50/60 dark:bg-[#070B12] text-slate-900 dark:text-slate-100 font-sans pb-16 transition-colors duration-300">
       {/* 🏢 MINIMALISTIC PREMIUM STORE HEADER NAV BAR */}
@@ -928,13 +995,15 @@ export default function KiranaStoreERPPage() {
                     {isDarkMode ? <Sun className="w-3.5 h-3.5 text-amber-300" /> : <Moon className="w-3.5 h-3.5 text-rose-300" />}
                   </button>
                 )}
-                <Link
-                  href="/"
-                  className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-[10px] font-outfit uppercase flex items-center gap-1 shadow-sm transition active:scale-95"
-                >
-                  <Wheat className="w-3 h-3 text-slate-950" />
-                  <span>ERP</span>
-                </Link>
+                {currentUser?.role !== 'STORE_MANAGER' && (
+                  <Link
+                    href="/"
+                    className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-[10px] font-outfit uppercase flex items-center gap-1 shadow-sm transition active:scale-95"
+                  >
+                    <Wheat className="w-3 h-3 text-slate-950" />
+                    <span>ERP</span>
+                  </Link>
+                )}
               </div>
             </div>
 
@@ -974,14 +1043,21 @@ export default function KiranaStoreERPPage() {
                   </button>
                 )}
 
-                <Link
-                  href="/"
-                  className="px-4 py-2 bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black rounded-2xl shadow-lg shadow-amber-950/20 transition text-xs font-outfit uppercase tracking-wider flex items-center gap-1.5 transform active:scale-95"
-                >
-                  <Wheat className="w-3.5 h-3.5 shrink-0 text-slate-950" />
-                  <span>Main Grain ERP</span>
-                  <ArrowRight className="w-3.5 h-3.5 shrink-0 text-slate-950" />
-                </Link>
+                {currentUser?.role !== 'STORE_MANAGER' ? (
+                  <Link
+                    href="/"
+                    className="px-4 py-2 bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black rounded-2xl shadow-lg shadow-amber-950/20 transition text-xs font-outfit uppercase tracking-wider flex items-center gap-1.5 transform active:scale-95"
+                  >
+                    <Wheat className="w-3.5 h-3.5 shrink-0 text-slate-950" />
+                    <span>Main Grain ERP</span>
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0 text-slate-950" />
+                  </Link>
+                ) : (
+                  <div className="px-3 py-1.5 rounded-xl bg-rose-500/10 text-rose-300 border border-rose-500/20 font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 font-outfit">
+                    <Store className="w-3.5 h-3.5 text-amber-300" />
+                    <span>Store Manager Mode</span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1065,6 +1141,19 @@ export default function KiranaStoreERPPage() {
                 <span className={`px-1 py-0.5 rounded text-[9px] font-mono font-black ${activeTab === 'licenses' ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-800 text-amber-300 border border-slate-700/60'}`}>F9</span>
                 <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
                 <span>UP Compliance ({licenses.length})</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('analytics')}
+                className={`flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl shrink-0 transition-all duration-200 ${
+                  activeTab === 'analytics'
+                    ? 'bg-gradient-to-r from-emerald-600 to-teal-700 text-white font-extrabold shadow-lg shadow-emerald-950/40 border border-emerald-400/30'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/50 font-semibold'
+                }`}
+              >
+                <span className={`px-1 py-0.5 rounded text-[9px] font-mono font-black ${activeTab === 'analytics' ? 'bg-white/20 text-white' : 'bg-slate-800 text-emerald-300 border border-slate-700/60'}`}>F10</span>
+                <TrendingUp className="w-3.5 h-3.5 shrink-0" />
+                <span>Store Analytics &amp; Reports</span>
               </button>
             </nav>
           </div>
@@ -2435,6 +2524,269 @@ export default function KiranaStoreERPPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* VIEW 7: STORE ANALYTICS & EXECUTIVE REPORTS [F10] */}
+        {activeTab === 'analytics' && (
+          <div className="space-y-5 animate-in fade-in duration-200">
+            {/* Header with Time Window Filter */}
+            <div className="glass-card p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white font-outfit uppercase tracking-tight flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5 text-emerald-500" />
+                  Kirana Store Performance &amp; Revenue Analytics
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-outfit">
+                  Real-time sales velocity, cash drawer reconciliation, Udhar risk ledger &amp; fast-moving grocery insights
+                </p>
+              </div>
+
+              {/* Time Window Tabs */}
+              <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs font-bold font-outfit">
+                {[
+                  { id: 'TODAY', label: 'Today' },
+                  { id: 'WEEK', label: '7 Days' },
+                  { id: 'MONTH', label: 'This Month' },
+                  { id: 'ALL', label: 'All Time' },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => setAnalyticsTimeWindow(t.id)}
+                    className={`px-3 py-1.5 rounded-lg transition-all ${
+                      analyticsTimeWindow === t.id
+                        ? 'bg-rose-600 text-white shadow-sm'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* KPI Summary Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 font-outfit">
+              <div className="glass-card p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 block mb-1">
+                  Gross Store Revenue
+                </span>
+                <div className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white font-bahi">
+                  ₹{analyticsTotalRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                </div>
+                <span className="text-[10px] text-slate-400 mt-1 block">
+                  {filteredSalesForAnalytics.length} Sales Transactions
+                </span>
+              </div>
+
+              <div className="glass-card p-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 shadow-sm">
+                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 block mb-1">
+                  Cash in Drawer &amp; UPI
+                </span>
+                <div className="text-lg sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 font-bahi">
+                  ₹{(analyticsCashSales + analyticsUpiSales).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                </div>
+                <div className="flex items-center gap-2 text-[10px] text-emerald-600/80 dark:text-emerald-400/80 mt-1 font-mono">
+                  <span>Cash: ₹{analyticsCashSales.toFixed(0)}</span>
+                  <span>•</span>
+                  <span>UPI: ₹{analyticsUpiSales.toFixed(0)}</span>
+                </div>
+              </div>
+
+              <div className="glass-card p-4 rounded-2xl border border-amber-500/20 bg-amber-500/5 shadow-sm">
+                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 block mb-1">
+                  Udhar Credit Issued
+                </span>
+                <div className="text-lg sm:text-2xl font-black text-amber-600 dark:text-amber-400 font-bahi">
+                  ₹{analyticsCreditSales.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                </div>
+                <span className="text-[10px] text-amber-600/80 dark:text-amber-400/80 mt-1 block">
+                  Total Outstanding Khata: ₹{(parseFloat(khataData?.totalStoreUdhaar) || 0).toFixed(0)}
+                </span>
+              </div>
+
+              <div className="glass-card p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 block mb-1">
+                  Average Ticket Size
+                </span>
+                <div className="text-lg sm:text-2xl font-black text-indigo-600 dark:text-indigo-400 font-bahi">
+                  ₹{filteredSalesForAnalytics.length > 0 ? (analyticsTotalRevenue / filteredSalesForAnalytics.length).toFixed(2) : '0.00'}
+                </div>
+                <span className="text-[10px] text-slate-400 mt-1 block">
+                  Per Customer Receipt
+                </span>
+              </div>
+            </div>
+
+            {/* Split Row: Payment Modes & Stock Health */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {/* Payment Mode Distribution */}
+              <div className="glass-card p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-extrabold text-sm text-slate-900 dark:text-white font-outfit uppercase flex items-center gap-1.5">
+                    <CreditCard className="w-4 h-4 text-rose-500" />
+                    Payment Mode Breakdown
+                  </h3>
+                  <span className="text-[10px] font-mono text-slate-400">
+                    {filteredSalesForAnalytics.length} Receipts
+                  </span>
+                </div>
+
+                {analyticsTotalRevenue > 0 ? (
+                  <div className="space-y-3 font-outfit text-xs">
+                    <div>
+                      <div className="flex justify-between items-center mb-1">
+                        <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                          <Banknote className="w-3.5 h-3.5 text-emerald-500" /> Cash Counter
+                        </span>
+                        <span className="font-black font-bahi">
+                          ₹{analyticsCashSales.toFixed(2)} ({((analyticsCashSales / analyticsTotalRevenue) * 100).toFixed(0)}%)
+                        </span>
+                      </div>
+                      <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+                        <div
+                          className="bg-emerald-500 h-full rounded-full transition-all duration-500"
+                          style={{ width: `${(analyticsCashSales / analyticsTotalRevenue) * 100}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between items-center mb-1">
+                        <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                          <QrCode className="w-3.5 h-3.5 text-indigo-500" /> UPI QR Code
+                        </span>
+                        <span className="font-black font-bahi">
+                          ₹{analyticsUpiSales.toFixed(2)} ({((analyticsUpiSales / analyticsTotalRevenue) * 100).toFixed(0)}%)
+                        </span>
+                      </div>
+                      <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+                        <div
+                          className="bg-indigo-500 h-full rounded-full transition-all duration-500"
+                          style={{ width: `${(analyticsUpiSales / analyticsTotalRevenue) * 100}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between items-center mb-1">
+                        <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                          <BookOpen className="w-3.5 h-3.5 text-amber-500" /> Udhaar (Store Credit)
+                        </span>
+                        <span className="font-black font-bahi text-amber-600 dark:text-amber-400">
+                          ₹{analyticsCreditSales.toFixed(2)} ({((analyticsCreditSales / analyticsTotalRevenue) * 100).toFixed(0)}%)
+                        </span>
+                      </div>
+                      <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+                        <div
+                          className="bg-amber-500 h-full rounded-full transition-all duration-500"
+                          style={{ width: `${(analyticsCreditSales / analyticsTotalRevenue) * 100}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-6 text-center text-slate-400 font-outfit text-xs">
+                    No sales recorded for the selected time window.
+                  </div>
+                )}
+              </div>
+
+              {/* Fast-Moving Items Leaderboard */}
+              <div className="glass-card p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3 lg:col-span-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-extrabold text-sm text-slate-900 dark:text-white font-outfit uppercase flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-amber-500" />
+                    Top Selling Grocery &amp; Commodity Products
+                  </h3>
+                  <span className="text-[10px] font-mono text-slate-400">By Revenue Volume</span>
+                </div>
+
+                <div className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                  {topFastMovingItems.length === 0 ? (
+                    <div className="p-6 text-center text-slate-400 font-outfit text-xs">
+                      No sales data available to rank items yet.
+                    </div>
+                  ) : (
+                    topFastMovingItems.map((item, idx) => (
+                      <div key={idx} className="py-2.5 flex items-center justify-between gap-3 text-xs font-outfit">
+                        <div className="flex items-center gap-3">
+                          <span className="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 font-black text-slate-700 dark:text-slate-300 flex items-center justify-center font-mono text-[11px] shrink-0">
+                            {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}
+                          </span>
+                          <div>
+                            <div className="font-bold text-slate-900 dark:text-white line-clamp-1">{item.name}</div>
+                            <div className="text-[10px] text-slate-400">{item.category}</div>
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <div className="font-black text-slate-900 dark:text-white font-bahi">
+                            ₹{item.totalRevenue.toFixed(2)}
+                          </div>
+                          <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                            {item.totalQty.toFixed(1)} {item.unit} Sold
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Row: Low Stock Replenishment Alert */}
+            <div className="glass-card p-4 sm:p-5 rounded-2xl border border-rose-500/20 bg-rose-500/5 shadow-sm space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-5 h-5 text-rose-500 shrink-0" />
+                  <div>
+                    <h3 className="font-extrabold text-sm text-slate-900 dark:text-white font-outfit uppercase">
+                      Critical Replenishment Watchlist ({lowStockProducts.length} Items)
+                    </h3>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                      Products reaching minimum safety stock threshold that require Mandi Inward restocking
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setActiveTab('inward')}
+                  className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold transition font-outfit shadow-sm"
+                >
+                  + Create Mandi Stock Inward
+                </button>
+              </div>
+
+              {lowStockProducts.length === 0 ? (
+                <div className="p-4 text-center text-emerald-600 dark:text-emerald-400 font-outfit text-xs font-bold">
+                  ✓ All stock levels are healthy! No inventory shortages detected.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 pt-1">
+                  {lowStockProducts.slice(0, 8).map((p) => (
+                    <div
+                      key={p.id}
+                      className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shadow-sm text-xs font-outfit"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900 dark:text-white truncate">{p.name}</div>
+                        <div className="text-[10px] text-slate-400">{p.category}</div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-black font-mono ${
+                          parseFloat(p.currentStock) <= 0
+                            ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                            : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+                        }`}>
+                          {parseFloat(p.currentStock) <= 0 ? 'OUT OF STOCK' : `${p.currentStock} ${p.unit}`}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}

@@ -92,6 +92,37 @@ export async function PATCH(request, { params }) {
         updateData.partyId = existingParty.id;
       }
 
+      // Auto-create Customer Party if user role is CUSTOMER and partyId is missing
+      if (effectiveRole === 'CUSTOMER' && !effectivePartyId) {
+        let existingParty = null;
+        if (targetUser.phone) {
+          existingParty = await prisma.party.findFirst({
+            where: { phone: targetUser.phone },
+          });
+        }
+        if (!existingParty && targetUser.fullName) {
+          existingParty = await prisma.party.findFirst({
+            where: { name: { equals: targetUser.fullName, mode: 'insensitive' } },
+          });
+        }
+
+        if (!existingParty) {
+          const partyCount = await prisma.party.count();
+          const partyCode = `CUS-${(partyCount + 1).toString().padStart(4, '0')}`;
+          existingParty = await prisma.party.create({
+            data: {
+              partyCode,
+              name: targetUser.fullName || targetUser.username,
+              phone: targetUser.phone || null,
+              roles: ['CUSTOMER'],
+              status: 'ACTIVE',
+            },
+          });
+        }
+
+        updateData.partyId = existingParty.id;
+      }
+
       // Auto-create Employee profile if user role is EMPLOYEE or DRIVER and employeeId is missing
       if (['EMPLOYEE', 'DRIVER'].includes(effectiveRole) && !effectiveEmployeeId) {
         let existingEmp = null;

@@ -22,7 +22,9 @@ import {
   Share2,
   Eye,
   ShieldCheck,
-  Clock
+  Clock,
+  Trash2,
+  ShieldAlert,
 } from 'lucide-react';
 import ProfileAvatarModal from '@/components/common/ProfileAvatarModal';
 import EmployeeFormModal from '@/components/employees/EmployeeFormModal';
@@ -45,6 +47,9 @@ export default function EmployeeProfilePage() {
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isSalaryModalOpen, setIsSalaryModalOpen] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   // Payslip Receipt State
   const [payrollData, setPayrollData] = useState(null);
@@ -70,10 +75,40 @@ export default function EmployeeProfilePage() {
       if (json.success) {
         setEmployee(json.data);
       }
+
+      fetch('/api/auth/me')
+        .then((r) => r.json())
+        .then((d) => {
+          if (d.success && d.user) setCurrentUser(d.user);
+        })
+        .catch(() => {});
     } catch (err) {
       console.error('Error fetching employee profile:', err);
     } finally {
       if (!silent) setLoading(false);
+    }
+  };
+
+  const handleDeleteEmployee = async () => {
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/employees/${id}`, {
+        method: 'DELETE',
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to delete employee');
+
+      if (json.requiresApproval) {
+        toast.success(json.message, { duration: 6000 });
+        setIsDeleteModalOpen(false);
+      } else {
+        toast.success(json.message || 'Staff member removed successfully');
+        window.location.href = '/employees';
+      }
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -261,6 +296,16 @@ export default function EmployeeProfilePage() {
             >
               <Copy className="w-4 h-4 text-purple-400" /> Copy Bank Details
             </button>
+
+            {['OWNER', 'CO_OWNER', 'ADMIN'].includes(currentUser?.role) && (
+              <button
+                onClick={() => setIsDeleteModalOpen(true)}
+                className="bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 px-4 py-2.5 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+              >
+                <Trash2 className="w-4 h-4 text-rose-500" />
+                <span>{currentUser?.role === 'CO_OWNER' ? 'Request Termination' : 'Delete Staff'}</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -756,6 +801,67 @@ export default function EmployeeProfilePage() {
         payrollData={payrollData}
         employee={employee}
       />
+
+      {/* Staff Termination / Deletion Confirmation Modal */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="glass-modal max-w-md w-full p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xl space-y-4 font-outfit">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-500 shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+                  {currentUser?.role === 'CO_OWNER' ? 'Request Staff Termination' : 'Confirm Staff Deletion'}
+                </h3>
+                <p className="text-xs text-slate-400">
+                  {employee.fullName} ({employee.employeeCode} • {employee.role})
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 space-y-2">
+              {currentUser?.role === 'CO_OWNER' ? (
+                <>
+                  <p className="font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                    <ShieldAlert className="w-4 h-4 shrink-0" />
+                    <strong>Co-Owner Governance Policy:</strong>
+                  </p>
+                  <p>
+                    Terminating staff is a major governance decision. Submitting this request will forward it to the <strong>Owner</strong> for final confirmation. The employee profile will remain active until the Owner approves.
+                  </p>
+                </>
+              ) : (
+                <p>
+                  Are you sure you want to permanently remove <strong>{employee.fullName}</strong>? This action will archive all employee details and duties.
+                </p>
+              )}
+            </div>
+
+            <div className="pt-2 flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setIsDeleteModalOpen(false)}
+                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 text-xs font-bold transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleDeleteEmployee}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black transition active:scale-95 disabled:opacity-50 shadow-md"
+              >
+                {deleting
+                  ? 'Processing...'
+                  : currentUser?.role === 'CO_OWNER'
+                  ? 'Submit Request to Owner'
+                  : 'Yes, Delete Staff'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

@@ -105,6 +105,57 @@ export async function POST(request) {
 
     const passwordHash = await hashPassword(validated.password);
 
+    let finalPartyId = validated.partyId || null;
+    let finalEmployeeId = validated.employeeId || null;
+
+    // Auto-create Farmer profile if FARMER role selected and partyId is missing
+    if (validated.role === 'FARMER' && !finalPartyId) {
+      const partyCount = await prisma.party.count();
+      const partyCode = `FRM-${(partyCount + 1).toString().padStart(4, '0')}`;
+      const newFarmer = await prisma.party.create({
+        data: {
+          partyCode,
+          name: validated.fullName,
+          phone: validated.phone || null,
+          roles: ['FARMER'],
+          status: 'ACTIVE',
+        },
+      });
+      finalPartyId = newFarmer.id;
+    }
+
+    // Auto-create Customer profile if CUSTOMER role selected and partyId is missing
+    if (validated.role === 'CUSTOMER' && !finalPartyId) {
+      const partyCount = await prisma.party.count();
+      const partyCode = `CUS-${(partyCount + 1).toString().padStart(4, '0')}`;
+      const newCustomer = await prisma.party.create({
+        data: {
+          partyCode,
+          name: validated.fullName,
+          phone: validated.phone || null,
+          roles: ['CUSTOMER'],
+          status: 'ACTIVE',
+        },
+      });
+      finalPartyId = newCustomer.id;
+    }
+
+    // Auto-create Employee profile if EMPLOYEE or DRIVER role selected and employeeId is missing
+    if (['EMPLOYEE', 'DRIVER'].includes(validated.role) && !finalEmployeeId) {
+      const empCount = await prisma.employee.count();
+      const employeeCode = `EMP-${(empCount + 1).toString().padStart(3, '0')}`;
+      const newEmp = await prisma.employee.create({
+        data: {
+          employeeCode,
+          fullName: validated.fullName,
+          phone: validated.phone || null,
+          role: validated.role === 'DRIVER' ? 'DRIVER' : 'LABOUR',
+          status: 'ACTIVE',
+        },
+      });
+      finalEmployeeId = newEmp.id;
+    }
+
     const newUser = await prisma.user.create({
       data: {
         fullName: validated.fullName,
@@ -112,8 +163,8 @@ export async function POST(request) {
         email: validated.email || null,
         phone: validated.phone || null,
         role: validated.role,
-        employeeId: validated.employeeId || null,
-        partyId: validated.partyId || null,
+        employeeId: finalEmployeeId,
+        partyId: finalPartyId,
         passwordHash,
         status: 'ACTIVE',
       },

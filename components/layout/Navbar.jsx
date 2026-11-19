@@ -27,11 +27,15 @@ import {
   Store,
   ShieldAlert,
   Landmark,
+  Building2,
+  Package,
+  BookOpen,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import toast from 'react-hot-toast';
 import GlobalSearchModal from './GlobalSearchModal';
 import NotificationBell from './NotificationBell';
+import ApprovalsModal from './ApprovalsModal';
 import { useAppDispatch, useAppSelector } from '@/lib/redux/hooks';
 import { fetchCurrentUser, logoutUser } from '@/lib/redux/slices/authSlice';
 
@@ -72,12 +76,25 @@ export default function Navbar() {
   const [mounted, setMounted] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
-  const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [fabOpen, setFabOpen] = useState(false);
+  const [approvalsModalOpen, setApprovalsModalOpen] = useState(false);
+  const [pendingApprovalsCount, setPendingApprovalsCount] = useState(0);
 
   useEffect(() => {
     setMounted(true);
     dispatch(fetchCurrentUser());
+
+    if (user && ['OWNER', 'CO_OWNER', 'ADMIN'].includes(user.role)) {
+      fetch('/api/approvals')
+        .then((res) => res.json())
+        .then((d) => {
+          if (d.success && d.pendingCount !== undefined) {
+            setPendingApprovalsCount(d.pendingCount);
+          }
+        })
+        .catch(() => {});
+    }
 
     const handleKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
@@ -140,12 +157,19 @@ export default function Navbar() {
 
           {/* Desktop Navigation Link Tabs */}
           <nav className="hidden md:flex items-center gap-1.5 bg-slate-100/80 dark:bg-slate-900/60 p-1 rounded-2xl border border-slate-200/60 dark:border-slate-800/60 backdrop-blur-md">
-            {user?.role === 'EMPLOYEE' ? (
+            {user?.role === 'CUSTOMER' ? (
+              <Link
+                href="/portal/customer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 text-white shadow-sm"
+              >
+                <Building2 className="w-3.5 h-3.5" /> My Customer Portal
+              </Link>
+            ) : ['EMPLOYEE', 'DRIVER'].includes(user?.role) ? (
               <Link
                 href="/portal/employee"
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white shadow-sm"
               >
-                <UserCheck className="w-3.5 h-3.5" /> My Employee Portal
+                <UserCheck className="w-3.5 h-3.5" /> My {user?.role === 'DRIVER' ? 'Driver' : 'Staff'} Portal
               </Link>
             ) : user?.role === 'FARMER' ? (
               <Link
@@ -154,6 +178,43 @@ export default function Navbar() {
               >
                 <Wheat className="w-3.5 h-3.5" /> My Farmer Portal
               </Link>
+            ) : user?.role === 'STORE_MANAGER' ? (
+              <>
+                <Link
+                  href="/kirana?tab=billing"
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                    pathname === '/kirana'
+                      ? 'bg-rose-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <Store className="w-3.5 h-3.5 text-amber-300" /> POS Billing
+                </Link>
+                <Link
+                  href="/kirana?tab=inventory"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition"
+                >
+                  <Package className="w-3.5 h-3.5 text-amber-500" /> Stock
+                </Link>
+                <Link
+                  href="/kirana?tab=khata"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-blue-500" /> Udhar Khata
+                </Link>
+                <Link
+                  href="/kirana?tab=inward"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition"
+                >
+                  <Truck className="w-3.5 h-3.5 text-emerald-500" /> Inward
+                </Link>
+                <Link
+                  href="/kirana?tab=analytics"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition"
+                >
+                  <TrendingUp className="w-3.5 h-3.5 text-purple-500" /> Store Analytics
+                </Link>
+              </>
             ) : (
               <>
                 <Link
@@ -229,7 +290,7 @@ export default function Navbar() {
           {/* Controls: Search, Notifications & Profile */}
           <div className="flex items-center gap-2 shrink-0">
             {/* Quick Search Button (Management Roles Only) */}
-            {user && !['FARMER', 'EMPLOYEE', 'DRIVER'].includes(user.role) && (
+            {user && !['FARMER', 'EMPLOYEE', 'DRIVER', 'CUSTOMER', 'STORE_MANAGER'].includes(user.role) && (
               <button
                 onClick={() => setSearchModalOpen(true)}
                 className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900/80 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-800 text-xs font-medium transition"
@@ -246,15 +307,32 @@ export default function Navbar() {
             {/* Notification Bell Component */}
             {user && <NotificationBell />}
 
+            {/* Owner Approvals Governance Trigger */}
+            {user && ['OWNER', 'CO_OWNER', 'ADMIN'].includes(user.role) && (
+              <button
+                onClick={() => setApprovalsModalOpen(true)}
+                className="relative p-2 rounded-xl bg-slate-100 dark:bg-slate-900/80 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition active:scale-95 flex items-center justify-center cursor-pointer"
+                title={user.role === 'OWNER' ? 'Owner Approvals Inbox' : 'Co-Owner Permission Requests'}
+              >
+                <ShieldAlert className="w-4 h-4 text-amber-500" />
+                {pendingApprovalsCount > 0 && (
+                  <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full text-[9px] font-black bg-rose-500 text-white font-mono animate-pulse shadow-sm">
+                    {pendingApprovalsCount}
+                  </span>
+                )}
+              </button>
+            )}
+
             {/* User Profile Badge (Logged In) OR Single Sign In Button (Logged Out) */}
             {!mounted || authLoading ? (
               <div className="w-24 h-8 rounded-2xl bg-slate-200 dark:bg-slate-800 animate-pulse" />
             ) : user ? (
-              /* Logged In: Show ONLY User Profile Badge with dropdown */
+              /* Logged In: Show User Profile Badge and Modal Trigger */
               <div className="relative">
                 <button
-                  onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
+                  onClick={() => setProfileModalOpen(true)}
                   className="flex items-center gap-2.5 bg-slate-100 dark:bg-slate-900/90 p-1.5 pl-3 pr-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 hover:border-emerald-500/50 transition-all text-left group"
+                  title="Open Account Profile Modal"
                 >
                   {user.avatarUrl ? (
                     <img
@@ -275,62 +353,126 @@ export default function Navbar() {
                       {user.role}
                     </div>
                   </div>
-                  <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-500 transition-transform duration-200 ${profileDropdownOpen ? 'rotate-180' : ''}`} />
+                  <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-500 transition-transform duration-200 ${profileModalOpen ? 'rotate-180' : ''}`} />
                 </button>
 
-                {/* Profile Dropdown Menu */}
-                {profileDropdownOpen && (
-                  <div className="absolute right-0 top-full mt-2 w-64 z-50 animate-in fade-in zoom-in-95 duration-150">
-                    <div className="glass-modal rounded-3xl p-3 shadow-2xl border border-slate-200/80 dark:border-slate-800/80 space-y-2">
-                      <div className="p-3 rounded-2xl bg-slate-100/80 dark:bg-slate-900/80 border border-slate-200/50 dark:border-slate-800/50">
-                        <div className="font-extrabold text-xs text-slate-900 dark:text-white truncate font-outfit">{user.fullName}</div>
-                        <div className="text-[10px] text-slate-500 font-mono">@{user.username}</div>
-                        <div className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                          <ShieldCheck className="w-3 h-3 text-amber-500" /> {user.role} Access
+                {/* Profile Modal — Sits in fixed overlay so moving mouse over Store/Category Nav NEVER auto-closes it */}
+                {profileModalOpen && (
+                  <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="glass-modal rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200/80 dark:border-slate-800 space-y-5 text-slate-900 dark:text-white">
+                      {/* Modal Header */}
+                      <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800/80 pb-4">
+                        <div className="flex items-center gap-3">
+                          {user.avatarUrl ? (
+                            <img
+                              src={user.avatarUrl}
+                              alt={user.fullName}
+                              className="w-12 h-12 rounded-2xl object-cover border-2 border-emerald-500 shadow-md"
+                            />
+                          ) : (
+                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-amber-500 flex items-center justify-center text-white text-lg font-black shadow-md font-outfit">
+                              {user.fullName ? user.fullName.charAt(0).toUpperCase() : 'U'}
+                            </div>
+                          )}
+                          <div>
+                            <h3 className="font-extrabold text-base text-slate-900 dark:text-white font-outfit leading-tight">
+                              {user.fullName}
+                            </h3>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">@{user.username}</p>
+                          </div>
                         </div>
+                        <button
+                          onClick={() => setProfileModalOpen(false)}
+                          className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white transition active:scale-95"
+                          title="Close Modal"
+                        >
+                          <X className="w-5 h-5" />
+                        </button>
                       </div>
 
-                      <div className="space-y-1 pt-1 text-xs font-semibold font-outfit">
+                      {/* User Role & Quick Details */}
+                      <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-800/60 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Assigned Role</span>
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-outfit">
+                            <ShieldCheck className="w-3.5 h-3.5 text-amber-500" /> {user.role} Access
+                          </span>
+                        </div>
+                        {user.email && (
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-semibold text-slate-500 dark:text-slate-400">Email</span>
+                            <span className="font-medium text-slate-700 dark:text-slate-300 font-mono">{user.email}</span>
+                          </div>
+                        )}
+                        {user.phone && (
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-semibold text-slate-500 dark:text-slate-400">Mobile Phone</span>
+                            <span className="font-medium text-slate-700 dark:text-slate-300 font-mono">{user.phone}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Navigation & Preferences Links */}
+                      <div className="space-y-2 font-outfit text-xs font-bold">
                         <Link
                           href="/settings?tab=profile"
-                          onClick={() => setProfileDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition"
+                          onClick={() => setProfileModalOpen(false)}
+                          className="flex items-center justify-between px-4 py-3 rounded-2xl bg-slate-100/70 dark:bg-slate-800/70 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400 border border-slate-200/60 dark:border-slate-800/60 transition"
                         >
-                          <User className="w-4 h-4 text-emerald-500" />
-                          <span>My Account Profile</span>
+                          <div className="flex items-center gap-3">
+                            <User className="w-4 h-4 text-emerald-500" />
+                            <span>My Account Profile & Password</span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 font-normal">Settings →</span>
                         </Link>
 
                         {['OWNER', 'CO_OWNER', 'ADMIN'].includes(user?.role) && (
                           <Link
                             href="/settings?tab=roles"
-                            onClick={() => setProfileDropdownOpen(false)}
-                            className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition"
+                            onClick={() => setProfileModalOpen(false)}
+                            className="flex items-center justify-between px-4 py-3 rounded-2xl bg-slate-100/70 dark:bg-slate-800/70 hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400 border border-slate-200/60 dark:border-slate-800/60 transition"
                           >
-                            <ShieldCheck className="w-4 h-4 text-amber-500" />
-                            <span>User Roles & Access</span>
+                            <div className="flex items-center gap-3">
+                              <ShieldCheck className="w-4 h-4 text-amber-500" />
+                              <span>User Roles & Team Access</span>
+                            </div>
+                            <span className="text-[10px] text-slate-400 font-normal">Manage →</span>
                           </Link>
                         )}
 
-                        <Link
-                          href="/settings?tab=theme"
-                          onClick={() => setProfileDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition"
+                        <button
+                          type="button"
+                          onClick={toggleTheme}
+                          className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-slate-100/70 dark:bg-slate-800/70 hover:bg-indigo-500/10 hover:text-indigo-600 dark:hover:text-indigo-400 border border-slate-200/60 dark:border-slate-800/60 transition text-left"
                         >
-                          <Settings className="w-4 h-4 text-indigo-500" />
-                          <span>Theme & Preferences</span>
-                        </Link>
+                          <div className="flex items-center gap-3">
+                            {currentTheme === 'dark' ? <Moon className="w-4 h-4 text-amber-400" /> : <Sun className="w-4 h-4 text-amber-500" />}
+                            <span>Toggle Display Theme</span>
+                          </div>
+                          <span className="text-[10px] font-mono uppercase text-slate-400">
+                            {currentTheme === 'dark' ? 'Dark Mode' : 'Light Mode'}
+                          </span>
+                        </button>
                       </div>
 
-                      <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+                      {/* Footer Actions */}
+                      <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800/80 flex items-center gap-2">
                         <button
+                          type="button"
+                          onClick={() => setProfileModalOpen(false)}
+                          className="flex-1 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold transition font-outfit"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => {
-                            setProfileDropdownOpen(false);
+                            setProfileModalOpen(false);
                             handleLogout();
                           }}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition text-xs font-bold font-outfit"
+                          className="flex-1 py-2.5 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-xs font-bold transition font-outfit flex items-center justify-center gap-1.5"
                         >
-                          <LogOut className="w-4 h-4" />
-                          <span>Sign Out</span>
+                          <LogOut className="w-4 h-4" /> Sign Out
                         </button>
                       </div>
                     </div>
@@ -353,6 +495,25 @@ export default function Navbar() {
       {/* Global Search Modal */}
       <GlobalSearchModal isOpen={searchModalOpen} onClose={() => setSearchModalOpen(false)} />
 
+      {/* Owner & Co-Owner Approvals Modal */}
+      <ApprovalsModal
+        isOpen={approvalsModalOpen}
+        onClose={() => {
+          setApprovalsModalOpen(false);
+          if (user && ['OWNER', 'CO_OWNER', 'ADMIN'].includes(user.role)) {
+            fetch('/api/approvals')
+              .then((res) => res.json())
+              .then((d) => {
+                if (d.success && d.pendingCount !== undefined) {
+                  setPendingApprovalsCount(d.pendingCount);
+                }
+              })
+              .catch(() => {});
+          }
+        }}
+        currentUser={user}
+      />
+
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
         <div className="md:hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex animate-in fade-in duration-150">
@@ -372,7 +533,70 @@ export default function Navbar() {
               </div>
 
               <div className="space-y-4">
-                {user?.role === 'FARMER' ? (
+                {user?.role === 'STORE_MANAGER' ? (
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-bold text-rose-500 uppercase tracking-wider px-2">Store Operations</div>
+                    <Link
+                      href="/kirana?tab=billing"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-600 text-white shadow-sm"
+                    >
+                      <Store className="w-4 h-4 shrink-0 text-amber-300" /> Kirana POS Billing
+                    </Link>
+                    <Link
+                      href="/kirana?tab=inventory"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      <Package className="w-4 h-4 text-amber-500 shrink-0" /> Stock & Inventory
+                    </Link>
+                    <Link
+                      href="/kirana?tab=khata"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      <BookOpen className="w-4 h-4 text-blue-500 shrink-0" /> Udhar Khata Register
+                    </Link>
+                    <Link
+                      href="/kirana?tab=inward"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      <Truck className="w-4 h-4 text-emerald-500 shrink-0" /> Stock Inward
+                    </Link>
+                    <Link
+                      href="/kirana?tab=analytics"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      <TrendingUp className="w-4 h-4 text-purple-500 shrink-0" /> Store Analytics
+                    </Link>
+                    <Link
+                      href="/settings?tab=profile"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      <User className="w-4 h-4 text-emerald-500 shrink-0" /> My Profile & Password
+                    </Link>
+                  </div>
+                ) : user?.role === 'CUSTOMER' ? (
+                  <div className="space-y-2">
+                    <Link
+                      href="/portal/customer"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-sm"
+                    >
+                      <Building2 className="w-4 h-4 shrink-0" /> My Customer Portal
+                    </Link>
+                    <Link
+                      href="/settings?tab=profile"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      <User className="w-4 h-4 text-emerald-500 shrink-0" /> My Profile & Password
+                    </Link>
+                  </div>
+                ) : user?.role === 'FARMER' ? (
                   <div className="space-y-2">
                     <Link
                       href="/portal/farmer"
@@ -396,7 +620,7 @@ export default function Navbar() {
                       onClick={() => setMobileMenuOpen(false)}
                       className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm"
                     >
-                      <UserCheck className="w-4 h-4 shrink-0" /> My Employee Portal
+                      <UserCheck className="w-4 h-4 shrink-0" /> My {user?.role === 'DRIVER' ? 'Driver' : 'Staff'} Portal
                     </Link>
                     <Link
                       href="/settings?tab=profile"
@@ -484,7 +708,34 @@ export default function Navbar() {
 
       {/* Mobile Bottom Navigation */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-slate-800/80 py-1.5 px-2 flex items-center justify-around z-30 shadow-2xl safe-area-pb">
-        {user?.role === 'FARMER' ? (
+        {user?.role === 'STORE_MANAGER' ? (
+          <>
+            <Link href="/kirana?tab=billing" className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-bold text-rose-600 dark:text-rose-400">
+              <Store className="w-5 h-5" /> POS
+            </Link>
+            <Link href="/kirana?tab=inventory" className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium text-slate-600 dark:text-slate-400">
+              <Package className="w-5 h-5 text-amber-500" /> Stock
+            </Link>
+            <Link href="/kirana?tab=khata" className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium text-slate-600 dark:text-slate-400">
+              <BookOpen className="w-5 h-5 text-blue-500" /> Khata
+            </Link>
+            <Link href="/kirana?tab=analytics" className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium text-slate-600 dark:text-slate-400">
+              <TrendingUp className="w-5 h-5 text-purple-500" /> Analytics
+            </Link>
+            <Link href="/settings?tab=profile" className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium text-slate-600 dark:text-slate-400">
+              <User className="w-5 h-5 text-emerald-500" /> Profile
+            </Link>
+          </>
+        ) : user?.role === 'CUSTOMER' ? (
+          <>
+            <Link href="/portal/customer" className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-bold text-blue-600 dark:text-blue-400">
+              <Building2 className="w-5 h-5" /> Customer Portal
+            </Link>
+            <Link href="/settings?tab=profile" className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium text-slate-600 dark:text-slate-400">
+              <User className="w-5 h-5 text-emerald-500" /> Profile
+            </Link>
+          </>
+        ) : user?.role === 'FARMER' ? (
           <>
             <Link href="/portal/farmer" className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-bold text-amber-600 dark:text-amber-400">
               <Wheat className="w-5 h-5" /> Kisan Portal

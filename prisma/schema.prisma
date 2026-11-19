@@ -15,9 +15,11 @@ enum Role {
   ACCOUNTANT
   MANAGER
   OPERATOR
+  STORE_MANAGER
   DRIVER
   EMPLOYEE
   FARMER
+  CUSTOMER
   INVESTOR
 }
 
@@ -797,5 +799,25 @@ model KiranaPurchaseItem {
   totalAmount   Decimal        @db.Decimal(10, 2)
 
   @@map("kirana_purchase_items")
+}
+
+// 30. APPROVAL REQUEST FOR CO-OWNER DECISIONS (SALARY, TERMINATION, WRITEOFF)
+model ApprovalRequest {
+  id            String    @id @default(uuid())
+  actionType    String    // "EMPLOYEE_DELETE", "SALARY_CHANGE", "LEDGER_WRITEOFF"
+  title         String    // e.g. "Termination of Driver Ramesh Kumar"
+  description   String?   // Reason or notes entered by Co-Owner
+  payload       Json      // Target entity data e.g. { employeeId, employeeName, newSalary, oldSalary }
+  requestedBy   String    // Username or ID of Co-Owner
+  requesterName String?   // Full Name of Co-Owner
+  status        String    @default("PENDING") // "PENDING", "APPROVED", "REJECTED"
+  reviewedBy    String?   // Username or ID of Owner
+  reviewNotes   String?   // Owner approval or rejection remarks
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status])
+  @@index([requestedBy])
+  @@map("approval_requests")
 }
 

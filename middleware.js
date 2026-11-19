@@ -32,9 +32,10 @@ export async function middleware(request) {
   const isProtectedPage = 
     MANAGEMENT_PAGES.some((prefix) => pathname.startsWith(prefix)) || 
     pathname.startsWith('/portal') || 
+    pathname.startsWith('/kirana') || 
     pathname.startsWith('/settings');
 
-  // 1. Unauthenticated users: redirect to /login for protected pages (e.g. /farmers, /sales, /investors)
+  // 1. Unauthenticated users: redirect to /login for protected pages (e.g. /farmers, /sales, /kirana)
   if (isProtectedPage && !session) {
     const loginUrl = new URL('/login', request.url);
     loginUrl.searchParams.set('redirect', pathname);
@@ -46,8 +47,14 @@ export async function middleware(request) {
     if (session.role === 'FARMER') {
       return NextResponse.redirect(new URL('/portal/farmer', request.url));
     }
+    if (session.role === 'CUSTOMER') {
+      return NextResponse.redirect(new URL('/portal/customer', request.url));
+    }
     if (['EMPLOYEE', 'DRIVER'].includes(session.role)) {
       return NextResponse.redirect(new URL('/portal/employee', request.url));
+    }
+    if (session.role === 'STORE_MANAGER') {
+      return NextResponse.redirect(new URL('/kirana', request.url));
     }
     return NextResponse.redirect(new URL('/', request.url));
   }
@@ -60,11 +67,27 @@ export async function middleware(request) {
     }
   }
 
-  // 4. EMPLOYEE & DRIVER Role restriction: ONLY allowed on /portal/employee, /settings, /api/...
+  // 4. CUSTOMER Role restriction: ONLY allowed on /portal/customer, /settings, /api/...
+  if (session && session.role === 'CUSTOMER') {
+    const isAllowed = pathname.startsWith('/portal/customer') || pathname.startsWith('/settings') || pathname.startsWith('/api');
+    if (!isAllowed) {
+      return NextResponse.redirect(new URL('/portal/customer', request.url));
+    }
+  }
+
+  // 5. EMPLOYEE & DRIVER Role restriction: ONLY allowed on /portal/employee, /settings, /api/...
   if (session && ['EMPLOYEE', 'DRIVER'].includes(session.role)) {
     const isAllowed = pathname.startsWith('/portal/employee') || pathname.startsWith('/settings') || pathname.startsWith('/api');
     if (!isAllowed) {
       return NextResponse.redirect(new URL('/portal/employee', request.url));
+    }
+  }
+
+  // 6. STORE_MANAGER Role restriction: ONLY allowed on /kirana, /settings, /api/...
+  if (session && session.role === 'STORE_MANAGER') {
+    const isAllowed = pathname.startsWith('/kirana') || pathname.startsWith('/settings') || pathname.startsWith('/api');
+    if (!isAllowed) {
+      return NextResponse.redirect(new URL('/kirana', request.url));
     }
   }
 

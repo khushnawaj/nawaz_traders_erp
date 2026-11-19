@@ -12,8 +12,8 @@ export default function LoginPage() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const [formData, setFormData] = useState({
-    username: 'admin',
-    password: 'admin123',
+    username: 'owner',
+    password: 'owner123',
   });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -40,7 +40,17 @@ export default function LoginPage() {
       }
 
       toast.success(`Welcome back, ${json.user?.fullName || 'Admin'}! 👋`);
-      router.push('/');
+      if (json.user?.role === 'FARMER') {
+        router.push('/portal/farmer');
+      } else if (json.user?.role === 'CUSTOMER') {
+        router.push('/portal/customer');
+      } else if (['EMPLOYEE', 'DRIVER'].includes(json.user?.role)) {
+        router.push('/portal/employee');
+      } else if (json.user?.role === 'STORE_MANAGER') {
+        router.push('/kirana');
+      } else {
+        router.push('/');
+      }
       router.refresh();
     } catch (err) {
       toast.error(`❌ ${err.message}`);
@@ -76,14 +86,18 @@ export default function LoginPage() {
             <p className="text-xs text-slate-500 dark:text-slate-400">Enter your credentials to access the ERP dashboard</p>
           </div>
 
-          {/* Quick Demo Credentials Banner */}
-          <div className="p-3 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 rounded-xl flex items-center justify-between text-xs">
+          {/* Master Owner Credentials Banner */}
+          <div 
+            onClick={() => setFormData({ username: 'owner', password: 'owner123' })}
+            className="p-3 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 rounded-xl flex items-center justify-between text-xs cursor-pointer hover:border-emerald-500 transition"
+            title="Click to auto-fill Master Owner credentials"
+          >
             <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-medium">
               <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span>Demo Account Loaded</span>
+              <span>Master Owner Account</span>
             </div>
             <span className="text-[11px] font-mono text-emerald-900 dark:text-emerald-200 font-bold bg-emerald-100 dark:bg-emerald-900/60 px-2 py-0.5 rounded border border-emerald-300 dark:border-emerald-700">
-              admin / admin123
+              owner / owner123
             </span>
           </div>
 
@@ -97,7 +111,7 @@ export default function LoginPage() {
                 <input
                   type="text"
                   required
-                  placeholder="admin"
+                  placeholder="owner"
                   value={formData.username}
                   onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                   className="app-input app-input-with-icon"

@@ -56,8 +56,12 @@ export default function HomePage() {
     if (user) {
       if (user.role === 'FARMER') {
         window.location.href = '/portal/farmer';
+      } else if (user.role === 'CUSTOMER') {
+        window.location.href = '/portal/customer';
       } else if (['EMPLOYEE', 'DRIVER'].includes(user.role)) {
         window.location.href = '/portal/employee';
+      } else if (user.role === 'STORE_MANAGER') {
+        window.location.href = '/kirana';
       }
     }
 
