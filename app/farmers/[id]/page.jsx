@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { 
@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import FarmerPaymentModal from '@/components/farmers/FarmerPaymentModal';
 import FarmerPurchaseModal from '@/components/farmers/FarmerPurchaseModal';
+import PurchasePayModal from '@/components/purchases/PurchasePayModal';
 import FarmerFormModal from '@/components/farmers/FarmerFormModal';
 import FarmerAdvanceProceedModal from '@/components/farmers/FarmerAdvanceProceedModal';
 import ProfileAvatarModal from '@/components/common/ProfileAvatarModal';
@@ -49,6 +50,8 @@ export default function FarmerProfilePage() {
   const [activeTab, setActiveTab] = useState('overview');
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isPurchaseModalOpen, setIsPurchaseModalOpen] = useState(false);
+  const [editingPurchase, setEditingPurchase] = useState(null);
+  const [payingPurchase, setPayingPurchase] = useState(null);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
@@ -100,13 +103,45 @@ export default function FarmerProfilePage() {
   };
 
   const handleShareWhatsApp = () => {
-    const balanceStr = `${formatCurrency(farmer.openingBalance)} (${farmer.balanceType === 'RECEIVABLE' ? 'DR - Kisan se lene hain' : 'CR - Kisan ko dene hain'})`;
+    const balanceStr = `${formatCurrency(farmer.openingBalance)} (${farmer.balanceType === 'RECEIVABLE' ? 'लेने हैं / Advance' : 'देने हैं / Payable'})`;
     const message = `*NAWAZ TRADERS - FARMER STATEMENT*\n*Farmer Name:* ${farmer.name}\n*Farmer Code:* ${farmer.partyCode}\n*Mobile:* ${farmer.phone || 'N/A'}\n*Village:* ${farmer.address || 'N/A'}\n*Pending Balance:* ${balanceStr}\n\nThank you for doing business with Nawaz Traders!`;
     const cleanPhone = farmer.phone ? farmer.phone.replace(/[^0-9]/g, '') : '';
     const phoneParam = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
     const url = `https://wa.me/${phoneParam}?text=${encodeURIComponent(message)}`;
     window.open(url, '_blank');
   };
+
+  // Multi-grain purchase breakdown summary
+  const multiGrainSummary = useMemo(() => {
+    if (!farmer?.purchases || farmer.purchases.length === 0) return { grains: [], totalQty: 0, totalAmount: 0 };
+    const grainMap = {};
+    let totalQty = 0;
+    let totalAmount = 0;
+
+    farmer.purchases.forEach((pur) => {
+      totalAmount += parseFloat(pur.netAmount || 0);
+      (pur.items || []).forEach((item) => {
+        const name = item.commodity?.localName || item.commodity?.name || 'Crop';
+        const unit = item.unit?.code || 'QTL';
+        const qty = parseFloat(item.displayQuantity || 0);
+        const amt = parseFloat(item.amount || 0);
+
+        if (!grainMap[name]) {
+          grainMap[name] = { name, unit, qty: 0, amount: 0, count: 0 };
+        }
+        grainMap[name].qty += qty;
+        grainMap[name].amount += amt;
+        grainMap[name].count += 1;
+        totalQty += qty;
+      });
+    });
+
+    return {
+      grains: Object.values(grainMap),
+      totalQty,
+      totalAmount,
+    };
+  }, [farmer?.purchases]);
 
   if (loading) {
     return (
@@ -258,12 +293,12 @@ export default function FarmerProfilePage() {
               <Receipt className="w-4 h-4 text-rose-500" />
             </div>
             <div className={`text-lg font-semibold ${
-              farmer.balanceType === 'RECEIVABLE' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+              (farmer.currentBalanceType || farmer.balanceType) === 'RECEIVABLE' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
             }`}>
-              {formatCurrency(farmer.openingBalance)}
+              {formatCurrency(farmer.currentBalance ?? farmer.openingBalance)}
             </div>
             <span className="text-[10px] text-slate-400 font-normal">
-              {farmer.balanceType === 'RECEIVABLE' ? 'DR - Receivable from Farmer' : 'CR - Payable to Farmer'}
+              {(farmer.currentBalanceType || farmer.balanceType) === 'RECEIVABLE' ? 'Receivable from Farmer (लेने हैं)' : 'Payable to Farmer (देने हैं)'}
             </span>
           </div>
 
@@ -466,18 +501,60 @@ export default function FarmerProfilePage() {
 
       {/* TAB 2: CROP PROCUREMENT & PURCHASES */}
       {activeTab === 'purchases' && (
-        <div className="glass-card rounded-3xl border border-slate-200/60 dark:border-slate-800/60 shadow-xl overflow-hidden">
+        <div className="glass-card rounded-3xl border border-slate-200/60 dark:border-slate-800/60 shadow-xl overflow-hidden space-y-0">
           <div className="p-4 border-b border-slate-200/60 dark:border-slate-800/60 bg-emerald-500/10 flex items-center justify-between">
             <h3 className="font-semibold text-slate-900 dark:text-white text-sm flex items-center gap-2">
               <Wheat className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Crop Procurement Logs
             </h3>
             <button
-              onClick={() => setIsPurchaseModalOpen(true)}
+              onClick={() => {
+                setEditingPurchase(null);
+                setIsPurchaseModalOpen(true);
+              }}
               className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold rounded-xl text-xs transition shadow-sm"
             >
               + Record New Purchase
             </button>
           </div>
+
+          {/* Multi-Grain Purchases Breakdown Strip */}
+          {multiGrainSummary.grains.length > 0 && (
+            <div className="p-4 bg-amber-500/5 dark:bg-amber-500/10 border-b border-amber-500/20 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h4 className="font-extrabold text-xs uppercase tracking-wider text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                    <Wheat className="w-4 h-4 text-amber-500" /> Grains Purchased Summary ({multiGrainSummary.grains.length} Grains)
+                  </h4>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Total grain quantities and net values purchased from this farmer
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 bg-white dark:bg-slate-900 px-3.5 py-1.5 rounded-xl border border-amber-500/30 shadow-2xs">
+                  <span className="text-xs text-slate-500 font-medium">Grand Total Purchases:</span>
+                  <span className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">
+                    {formatCurrency(multiGrainSummary.totalAmount)}
+                  </span>
+                  <span className="text-xs text-slate-400 font-mono">({multiGrainSummary.totalQty.toFixed(2)} QTL)</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 pt-1">
+                {multiGrainSummary.grains.map((g) => (
+                  <div key={g.name} className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-xs text-slate-900 dark:text-white">{g.name}</span>
+                      <span className="text-[10px] text-slate-400 font-mono">{g.count} bills</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs font-semibold">
+                      <span className="text-slate-600 dark:text-slate-300 font-mono">{g.qty.toFixed(2)} {g.unit}</span>
+                      <span className="text-emerald-600 dark:text-emerald-400 font-mono font-bold">{formatCurrency(g.amount)}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {!farmer.purchases || farmer.purchases.length === 0 ? (
             <div className="p-8 text-center text-slate-500 dark:text-slate-400 text-xs font-normal">
               No grain purchases recorded for this farmer yet. Click &quot;+ Record New Purchase&quot; to buy crop.
@@ -491,15 +568,16 @@ export default function FarmerProfilePage() {
                     <th className="p-3">Date</th>
                     <th className="p-3">Crop / Grain</th>
                     <th className="p-3">Quantity & Rate</th>
-                    <th className="p-3 text-right">Bill Total</th>
-                    <th className="p-3 text-right">Advance Paid</th>
-                    <th className="p-3 text-right">Due Balance</th>
+                    <th className="p-3 text-right">Bill Total (₹)</th>
+                    <th className="p-3 text-right">Advance Paid (₹)</th>
+                    <th className="p-3 text-right">Due Balance (₹)</th>
                     <th className="p-3 text-center">Status</th>
+                    <th className="p-3 text-center">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/60 font-medium">
                   {farmer.purchases.map((pur) => {
-                    const item = pur.items?.[0];
+                    const items = pur.items && pur.items.length > 0 ? pur.items : [];
 
                     return (
                       <tr key={pur.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
@@ -518,19 +596,35 @@ export default function FarmerProfilePage() {
                         </td>
                         <td className="p-3 text-slate-600 dark:text-slate-400">{new Date(pur.date).toLocaleDateString('en-IN')}</td>
                         <td className="p-3 font-semibold text-emerald-600 dark:text-emerald-400">
-                          {item?.commodity?.localName || item?.commodity?.name || 'Crop'}
+                          {items.length > 0 ? (
+                            items.map((it, idx) => (
+                              <div key={idx} className="leading-tight py-0.5">
+                                {it.commodity?.localName || it.commodity?.name || 'Crop'}
+                              </div>
+                            ))
+                          ) : (
+                            'Crop'
+                          )}
                         </td>
                         <td className="p-3 font-semibold text-slate-900 dark:text-white">
-                          {item ? `${item.displayQuantity} ${item.unit?.code || 'QTL'}` : '-'}
-                          {item?.ratePerUnit && <span className="block text-[10px] text-slate-500 font-normal">@ ₹{item.ratePerUnit}/unit</span>}
+                          {items.length > 0 ? (
+                            items.map((it, idx) => (
+                              <div key={idx} className="leading-tight py-0.5">
+                                <span>{it.displayQuantity || '-'} {it.unit?.code || 'QTL'}</span>
+                                {it.ratePerUnit && <span className="text-[10px] text-slate-500 font-normal ml-1">@ ₹{it.ratePerUnit}</span>}
+                              </div>
+                            ))
+                          ) : (
+                            '-'
+                          )}
                         </td>
-                        <td className="p-3 text-right font-semibold text-slate-900 dark:text-white">
+                        <td className="p-3 text-right font-semibold text-slate-900 dark:text-white font-mono">
                           {formatCurrency(pur.netAmount)}
                         </td>
-                        <td className="p-3 text-right text-emerald-600 dark:text-emerald-400 font-semibold">
+                        <td className="p-3 text-right text-emerald-600 dark:text-emerald-400 font-semibold font-mono">
                           {formatCurrency(pur.paidAmount)}
                         </td>
-                        <td className="p-3 text-right font-semibold text-amber-500">
+                        <td className="p-3 text-right font-semibold text-amber-500 font-mono">
                           {formatCurrency(pur.dueAmount)}
                         </td>
                         <td className="p-3 text-center">
@@ -545,6 +639,29 @@ export default function FarmerProfilePage() {
                           >
                             {pur.paymentStatus}
                           </span>
+                        </td>
+                        <td className="p-3 text-center">
+                          <div className="flex items-center justify-center gap-1.5">
+                            {pur.paymentStatus !== 'PAID' && parseFloat(pur.dueAmount || 0) > 0 && (
+                              <button
+                                onClick={() => setPayingPurchase(pur)}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold transition shadow-2xs"
+                                title="Pay Due & Mark Paid"
+                              >
+                                Pay / Mark Paid
+                              </button>
+                            )}
+                            <button
+                              onClick={() => {
+                                setEditingPurchase(pur);
+                                setIsPurchaseModalOpen(true);
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/20 text-[10px] font-bold inline-flex items-center gap-1 transition"
+                              title="Edit Purchase Voucher"
+                            >
+                              <Edit className="w-3 h-3" /> Edit
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -573,9 +690,9 @@ export default function FarmerProfilePage() {
                     <th className="p-3">Voucher No</th>
                     <th className="p-3">Voucher Type</th>
                     <th className="p-3">Narration</th>
-                    <th className="p-3 text-right text-emerald-600 dark:text-emerald-400">Paid / DR</th>
-                    <th className="p-3 text-right text-rose-600 dark:text-rose-400">Crop Credit / CR</th>
-                    <th className="p-3 text-right">Running Balance</th>
+                    <th className="p-3 text-right text-emerald-600 dark:text-emerald-400">Paid / Advance (₹)</th>
+                    <th className="p-3 text-right text-rose-600 dark:text-rose-400">Crop Total (₹)</th>
+                    <th className="p-3 text-right">Running Balance (₹)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/60 font-medium">
@@ -591,14 +708,17 @@ export default function FarmerProfilePage() {
                         </span>
                       </td>
                       <td className="p-3 text-slate-600 dark:text-slate-400">{entry.narration || '-'}</td>
-                      <td className="p-3 text-right font-semibold text-emerald-600 dark:text-emerald-400">
+                      <td className="p-3 text-right font-semibold text-emerald-600 dark:text-emerald-400 font-mono">
                         {parseFloat(entry.debit) > 0 ? formatCurrency(entry.debit) : '-'}
                       </td>
-                      <td className="p-3 text-right font-semibold text-rose-600 dark:text-rose-400">
+                      <td className="p-3 text-right font-semibold text-rose-600 dark:text-rose-400 font-mono">
                         {parseFloat(entry.credit) > 0 ? formatCurrency(entry.credit) : '-'}
                       </td>
-                      <td className="p-3 text-right font-semibold text-slate-900 dark:text-white">
-                        {formatCurrency(entry.runningBalance)} ({entry.balanceType === 'RECEIVABLE' ? 'DR' : 'CR'})
+                      <td className="p-3 text-right font-semibold text-slate-900 dark:text-white font-mono">
+                        {formatCurrency(entry.runningBalance)}
+                        <span className="text-[10px] ml-1 font-normal opacity-80">
+                          ({entry.balanceType === 'RECEIVABLE' ? 'Advance' : 'Payable'})
+                        </span>
                       </td>
                     </tr>
                   ))}
@@ -732,8 +852,20 @@ export default function FarmerProfilePage() {
 
       <FarmerPurchaseModal
         isOpen={isPurchaseModalOpen}
-        onClose={() => setIsPurchaseModalOpen(false)}
+        onClose={() => {
+          setIsPurchaseModalOpen(false);
+          setEditingPurchase(null);
+        }}
         defaultFarmer={farmer}
+        initialData={editingPurchase}
+        onSuccess={() => fetchProfile()}
+      />
+
+      <PurchasePayModal
+        isOpen={Boolean(payingPurchase)}
+        onClose={() => setPayingPurchase(null)}
+        purchase={payingPurchase}
+        farmerName={farmer.name}
         onSuccess={() => fetchProfile()}
       />
 

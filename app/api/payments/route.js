@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/prisma';
 import Decimal from 'decimal.js';
 import { requireApiAuth } from '@/lib/auth/apiAuth';
+import { getNextVoucherNumber } from '@/server/services/sequenceService';
 
 export async function POST(request) {
   try {
@@ -21,11 +22,9 @@ export async function POST(request) {
     const amtDecimal = new Decimal(amount);
     const pmtDate = date ? new Date(date) : new Date();
 
-    // Generate unique payment voucher number PAY-2026-0001
-    const pmtCount = await prisma.payment.count();
-    const pmtNo = `PAY-2026-${(pmtCount + 1).toString().padStart(4, '0')}`;
-
     const result = await prisma.$transaction(async (tx) => {
+      const pmtNo = await getNextVoucherNumber(tx, 'PAY', 'payment', 'paymentNo');
+
       // 1. Create Payment record
       const payment = await tx.payment.create({
         data: {
@@ -42,48 +41,45 @@ export async function POST(request) {
         },
       });
 
-      // 2. Fetch party to calculate running balance
-      const party = await tx.party.findUnique({
-        where: { id: partyId },
-        select: { id: true, partyCode: true, openingBalance: true, balanceType: true },
-      });
+      // 2. Determine latest running balance from PartyLedger, fallback to party.openingBalance
+      const [latestLedger, party] = await Promise.all([
+        tx.partyLedger.findFirst({
+          where: { partyId },
+          orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+        }),
+        tx.party.findUnique({
+          where: { id: partyId },
+          select: { id: true, partyCode: true, openingBalance: true, balanceType: true },
+        }),
+      ]);
 
-      const currentBal = new Decimal(party.openingBalance || 0);
-      let newBal = currentBal;
-      let newBalType = party.balanceType;
-
-      // PAYMENT_MADE / ADVANCE_GIVEN reduces payable (CR) or increases receivable (DR)
-      if (party.balanceType === 'PAYABLE') {
-        newBal = currentBal.minus(amtDecimal);
-        if (newBal.isNegative()) {
-          newBal = newBal.abs();
-          newBalType = 'RECEIVABLE';
-        }
-      } else {
-        newBal = currentBal.plus(amtDecimal);
+      // Signed convention: PAYABLE = positive (+), RECEIVABLE = negative (-)
+      let signedBal = new Decimal(0);
+      if (latestLedger) {
+        const balVal = new Decimal(latestLedger.runningBalance || 0);
+        signedBal = latestLedger.balanceType === 'PAYABLE' ? balVal : balVal.negated();
+      } else if (party) {
+        const openVal = new Decimal(party.openingBalance || 0);
+        signedBal = party.balanceType === 'PAYABLE' ? openVal : openVal.negated();
       }
 
-      // Update party balance
-      await tx.party.update({
-        where: { id: partyId },
-        data: {
-          openingBalance: newBal.toNumber(),
-          balanceType: newBalType,
-        },
-      });
+      const isDebit = (paymentType || 'PAYMENT_MADE') === 'PAYMENT_MADE' || paymentType === 'ADVANCE_GIVEN';
+      const nextSignedBal = isDebit ? signedBal.minus(amtDecimal) : signedBal.plus(amtDecimal);
+      const newBal = nextSignedBal.abs();
+      const newBalType = nextSignedBal.greaterThanOrEqualTo(0) ? 'PAYABLE' : 'RECEIVABLE';
 
       // 3. Insert PartyLedger entry
-      const isDebit = paymentType === 'PAYMENT_MADE' || paymentType === 'ADVANCE_GIVEN';
       await tx.partyLedger.create({
         data: {
           partyId,
+          date: pmtDate,
           voucherNo: pmtNo,
-          voucherType: paymentType,
+          voucherType: paymentType || 'PAYMENT_MADE',
           debit: isDebit ? amtDecimal.toNumber() : 0.0,
           credit: !isDebit ? amtDecimal.toNumber() : 0.0,
           runningBalance: newBal.toNumber(),
           balanceType: newBalType,
-          narration: notes || `Payment voucher ${pmtNo} (${paymentMode})`,
+          narration: notes || `Payment voucher ${pmtNo} (${paymentMode || 'CASH'})`,
           referenceId: payment.id,
           status: 'POSTED',
         },

@@ -18,10 +18,13 @@ import {
   FileText,
   Building2,
   Phone,
-  Scale
+  Scale,
+  Edit
 } from 'lucide-react';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import Loader from '@/components/common/Loader';
+import PurchaseFormModal from '@/components/purchases/PurchaseFormModal';
+import PurchasePayModal from '@/components/purchases/PurchasePayModal';
 import toast from 'react-hot-toast';
 
 export default function PurchaseDetailPage() {
@@ -30,6 +33,8 @@ export default function PurchaseDetailPage() {
 
   const [purchase, setPurchase] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isPayOpen, setIsPayOpen] = useState(false);
 
   const fetchPurchaseDetails = async () => {
     setLoading(true);
@@ -112,7 +117,25 @@ export default function PurchaseDetailPage() {
           <ArrowLeft className="w-4 h-4" /> Back to Purchases Directory
         </Link>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {purchase.paymentStatus !== 'PAID' && parseFloat(purchase.dueAmount || 0) > 0 && (
+            <button
+              onClick={() => setIsPayOpen(true)}
+              className="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-md transition"
+              title="Record Payment & Mark Paid"
+            >
+              <CheckCircle2 className="w-4 h-4 text-amber-300" /> Pay / Mark Paid
+            </button>
+          )}
+
+          <button
+            onClick={() => setIsEditOpen(true)}
+            className="px-4 py-2.5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-extrabold flex items-center gap-1.5 transition"
+            title="Edit Purchase Voucher"
+          >
+            <Edit className="w-4 h-4" /> Edit
+          </button>
+
           <button
             onClick={() => {
               document.body.classList.add('thermal-print-body');
@@ -349,6 +372,21 @@ export default function PurchaseDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* Edit & Settle Payment Modals */}
+      <PurchaseFormModal
+        isOpen={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        initialData={purchase}
+        onSuccess={() => fetchPurchaseDetails()}
+      />
+
+      <PurchasePayModal
+        isOpen={isPayOpen}
+        onClose={() => setIsPayOpen(false)}
+        purchase={purchase}
+        onSuccess={() => fetchPurchaseDetails()}
+      />
     </div>
   );
 }

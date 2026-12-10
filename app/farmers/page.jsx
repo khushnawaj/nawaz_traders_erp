@@ -101,8 +101,9 @@ export default function FarmersPage() {
   // Filtered farmers list
   const filteredFarmers = useMemo(() => {
     return farmers.filter((f) => {
-      if (balanceFilter === 'PAYABLE' && f.balanceType !== 'PAYABLE') return false;
-      if (balanceFilter === 'RECEIVABLE' && f.balanceType !== 'RECEIVABLE') return false;
+      const bType = f.currentBalanceType || f.balanceType;
+      if (balanceFilter === 'PAYABLE' && bType !== 'PAYABLE') return false;
+      if (balanceFilter === 'RECEIVABLE' && bType !== 'RECEIVABLE') return false;
       if (selectedVillage !== 'ALL' && f.address?.trim() !== selectedVillage) return false;
       return true;
     });
@@ -110,7 +111,9 @@ export default function FarmersPage() {
 
   const handleShareWhatsApp = (farmer, e) => {
     e.stopPropagation();
-    const balanceStr = `${formatCurrency(farmer.openingBalance)} (${farmer.balanceType === 'RECEIVABLE' ? 'DR - Kisan se lene hain' : 'CR - Kisan ko dene hain'})`;
+    const balanceVal = farmer.currentBalance ?? farmer.openingBalance;
+    const bType = farmer.currentBalanceType || farmer.balanceType;
+    const balanceStr = `${formatCurrency(balanceVal)} (${bType === 'RECEIVABLE' ? 'लेने हैं / Advance' : 'देने हैं / Payable'})`;
     const message = `*NAWAZ TRADERS - FARMER STATEMENT*\n*Farmer Name:* ${farmer.name}\n*Code:* ${farmer.partyCode}\n*Mobile:* ${farmer.phone || 'N/A'}\n*Village:* ${farmer.address || 'N/A'}\n*Pending Balance:* ${balanceStr}\n\nThank you for doing business with Nawaz Traders!`;
     const cleanPhone = farmer.phone ? farmer.phone.replace(/[^0-9]/g, '') : '';
     const phoneParam = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
@@ -273,7 +276,7 @@ export default function FarmersPage() {
 
         <div className="glass-card p-4 rounded-2xl border border-slate-200/60 dark:border-slate-800/60 shadow-sm flex items-center justify-between">
           <div>
-            <span className="text-[11px] font-medium uppercase text-rose-600 dark:text-rose-400 block">Farmer Payables (CR)</span>
+            <span className="text-[11px] font-medium uppercase text-rose-600 dark:text-rose-400 block">Farmer Payables (देने हैं)</span>
             <div className="text-2xl font-semibold text-rose-600 dark:text-rose-400 mt-0.5">
               {formatCurrency(stats.totalPayables)}
             </div>
@@ -286,7 +289,7 @@ export default function FarmersPage() {
 
         <div className="glass-card p-4 rounded-2xl border border-slate-200/60 dark:border-slate-800/60 shadow-sm flex items-center justify-between">
           <div>
-            <span className="text-[11px] font-medium uppercase text-emerald-600 dark:text-emerald-400 block">Khet Advances (DR)</span>
+            <span className="text-[11px] font-medium uppercase text-emerald-600 dark:text-emerald-400 block">Khet Advances (लेने हैं)</span>
             <div className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
               {formatCurrency(stats.totalReceivables)}
             </div>
@@ -335,7 +338,7 @@ export default function FarmersPage() {
                     : 'text-rose-600 dark:text-rose-400 hover:bg-rose-500/10'
                 }`}
               >
-                Payable (CR)
+                Payable (देने हैं)
               </button>
               <button
                 onClick={() => dispatch(setBalanceFilter('RECEIVABLE'))}
@@ -345,7 +348,7 @@ export default function FarmersPage() {
                     : 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10'
                 }`}
               >
-                Advance (DR)
+                Advance (लेने हैं)
               </button>
             </div>
 
@@ -470,14 +473,43 @@ export default function FarmersPage() {
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-slate-200/60 dark:border-slate-800/60 space-y-2.5">
+                  {/* Multi-Grain Purchases Breakdown & Grand Total */}
+                  {farmer.grainsSummary && farmer.grainsSummary.length > 0 && (
+                    <div className="p-2.5 rounded-xl bg-amber-500/5 dark:bg-amber-500/10 border border-amber-500/20 space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between font-bold">
+                        <span className="flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
+                          <Wheat className="w-3.5 h-3.5" /> Grains Purchased ({farmer.grainsSummary.length})
+                        </span>
+                        <span className="text-emerald-600 dark:text-emerald-400 font-extrabold font-mono">
+                          Total: {formatCurrency(farmer.totalPurchasedAmount)}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {farmer.grainsSummary.map((g) => (
+                          <span
+                            key={g.name}
+                            className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-2xs"
+                          >
+                            {g.name}: <strong className="text-slate-900 dark:text-white font-mono">{g.qty.toFixed(2)} {g.unit}</strong> ({formatCurrency(g.amount)})
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-slate-500 dark:text-slate-400 font-normal">Pending Balance:</span>
                     <span
-                      className={`font-semibold ${
-                        farmer.balanceType === 'RECEIVABLE' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                      className={`font-bold ${
+                        (farmer.currentBalanceType || farmer.balanceType) === 'RECEIVABLE'
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-rose-600 dark:text-rose-400'
                       }`}
                     >
-                      {formatCurrency(farmer.openingBalance)} ({farmer.balanceType === 'RECEIVABLE' ? 'DR' : 'CR'})
+                      {formatCurrency(farmer.currentBalance ?? farmer.openingBalance)}
+                      <span className="text-[10px] ml-1 font-semibold opacity-90">
+                        {(farmer.currentBalanceType || farmer.balanceType) === 'RECEIVABLE' ? '(लेने हैं / Advance)' : '(देने हैं / Payable)'}
+                      </span>
                     </span>
                   </div>
 
@@ -521,7 +553,9 @@ export default function FarmersPage() {
                   <th className="p-3">Farmer Name</th>
                   <th className="p-3">Mobile</th>
                   <th className="p-3">Village / Address</th>
-                  <th className="p-3 text-right">Pending Balance</th>
+                  <th className="p-3">Grains Purchased</th>
+                  <th className="p-3 text-right">Total Purchases (₹)</th>
+                  <th className="p-3 text-right">Pending Balance (₹)</th>
                   <th className="p-3 text-center">Actions</th>
                 </tr>
               </thead>
@@ -536,9 +570,34 @@ export default function FarmersPage() {
                     </td>
                     <td className="p-3 text-slate-600 dark:text-slate-400">{farmer.phone || '-'}</td>
                     <td className="p-3 text-slate-600 dark:text-slate-400">{farmer.address || '-'}</td>
-                    <td className="p-3 text-right font-semibold">
-                      <span className={farmer.balanceType === 'RECEIVABLE' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
-                        {formatCurrency(farmer.openingBalance)} ({farmer.balanceType === 'RECEIVABLE' ? 'DR' : 'CR'})
+                    <td className="p-3">
+                      {farmer.grainsSummary && farmer.grainsSummary.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {farmer.grainsSummary.map((g) => (
+                            <span key={g.name} className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20">
+                              {g.name} ({g.qty.toFixed(1)} {g.unit})
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-slate-400">-</span>
+                      )}
+                    </td>
+                    <td className="p-3 text-right font-bold text-slate-900 dark:text-white font-mono">
+                      {formatCurrency(farmer.totalPurchasedAmount || 0)}
+                    </td>
+                    <td className="p-3 text-right font-bold">
+                      <span
+                        className={
+                          (farmer.currentBalanceType || farmer.balanceType) === 'RECEIVABLE'
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-rose-600 dark:text-rose-400'
+                        }
+                      >
+                        {formatCurrency(farmer.currentBalance ?? farmer.openingBalance)}
+                        <span className="text-[10px] ml-1 font-semibold opacity-90 block">
+                          {(farmer.currentBalanceType || farmer.balanceType) === 'RECEIVABLE' ? '(लेने हैं / Advance)' : '(देने हैं / Payable)'}
+                        </span>
                       </span>
                     </td>
                     <td className="p-3 text-center">

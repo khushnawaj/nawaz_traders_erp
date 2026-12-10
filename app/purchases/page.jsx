@@ -18,10 +18,12 @@ import {
   Trash2,
   FileText,
   DollarSign,
-  Download
+  Download,
+  Edit
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import PurchaseFormModal from '@/components/purchases/PurchaseFormModal';
+import PurchasePayModal from '@/components/purchases/PurchasePayModal';
 
 export default function PurchasesPage() {
   const [purchases, setPurchases] = useState([]);
@@ -29,6 +31,8 @@ export default function PurchasesPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingPurchase, setEditingPurchase] = useState(null);
+  const [payingPurchase, setPayingPurchase] = useState(null);
 
   const handleExportExcel = () => {
     const columns = [
@@ -136,7 +140,10 @@ export default function PurchasesPage() {
             <Download className="w-4 h-4 text-emerald-500" /> Export Excel
           </button>
           <button
-            onClick={() => setIsModalOpen(true)}
+            onClick={() => {
+              setEditingPurchase(null);
+              setIsModalOpen(true);
+            }}
             className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white font-extrabold px-4 py-2.5 rounded-2xl text-xs shadow-lg shadow-emerald-950/20 transition-all transform hover:-translate-y-0.5"
           >
             <Plus className="w-4 h-4 text-amber-300" /> New Crop Purchase
@@ -329,6 +336,25 @@ export default function PurchasesPage() {
 
                       <td className="px-4 py-3 text-center">
                         <div className="flex items-center justify-center gap-1.5">
+                          {p.paymentStatus !== 'PAID' && parseFloat(p.dueAmount || 0) > 0 && (
+                            <button
+                              onClick={() => setPayingPurchase(p)}
+                              className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-extrabold transition shadow-2xs flex items-center gap-1"
+                              title="Record Payment & Mark Paid"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Pay
+                            </button>
+                          )}
+                          <button
+                            onClick={() => {
+                              setEditingPurchase(p);
+                              setIsModalOpen(true);
+                            }}
+                            className="p-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/20 transition"
+                            title="Edit Voucher"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </button>
                           <Link
                             href={`/purchases/${p.id}`}
                             className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition"
@@ -354,10 +380,21 @@ export default function PurchasesPage() {
         </div>
       </div>
 
-      {/* Form Modal */}
+      {/* Form & Payment Modals */}
       <PurchaseFormModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditingPurchase(null);
+        }}
+        initialData={editingPurchase}
+        onSuccess={loadPurchases}
+      />
+
+      <PurchasePayModal
+        isOpen={Boolean(payingPurchase)}
+        onClose={() => setPayingPurchase(null)}
+        purchase={payingPurchase}
         onSuccess={loadPurchases}
       />
     </div>

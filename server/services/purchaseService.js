@@ -422,3 +422,347 @@ export async function cancelPurchase(purchaseId) {
     return { success: true, message: `Purchase ${purchase.purchaseNo} successfully cancelled.` };
   });
 }
+
+/**
+ * Recalculate chronological running balances on PartyLedger entries for a party.
+ */
+export async function recalculatePartyLedgerBalances(tx, partyId) {
+  const [party, entries] = await Promise.all([
+    tx.party.findUnique({
+      where: { id: partyId },
+      select: { openingBalance: true, balanceType: true },
+    }),
+    tx.partyLedger.findMany({
+      where: { partyId },
+      orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
+    }),
+  ]);
+
+  if (entries.length === 0) return;
+
+  let signedBal = new Decimal(0);
+  if (entries[0].voucherType !== 'OPENING_BALANCE' && party) {
+    const openVal = new Decimal(party.openingBalance || 0);
+    signedBal = party.balanceType === 'PAYABLE' ? openVal : openVal.negated();
+  }
+
+  for (const entry of entries) {
+    const credit = new Decimal(entry.credit || 0);
+    const debit = new Decimal(entry.debit || 0);
+    signedBal = signedBal.plus(credit).minus(debit);
+
+    const newBal = signedBal.abs().toNumber();
+    const newType = signedBal.greaterThanOrEqualTo(0) ? 'PAYABLE' : 'RECEIVABLE';
+
+    if (parseFloat(entry.runningBalance) !== newBal || entry.balanceType !== newType) {
+      await tx.partyLedger.update({
+        where: { id: entry.id },
+        data: { runningBalance: newBal, balanceType: newType },
+      });
+    }
+  }
+}
+
+/**
+ * Record a payment against an UNPAID or PARTIAL purchase voucher to mark it PARTIAL or PAID.
+ */
+export async function settlePurchasePayment(purchaseId, data = {}) {
+  return await prisma.$transaction(async (tx) => {
+    const purchase = await tx.purchase.findUnique({
+      where: { id: purchaseId },
+      include: { party: true },
+    });
+
+    if (!purchase) throw new Error('Purchase voucher not found');
+    if (purchase.status === 'CANCELLED') throw new Error('Cannot pay a cancelled purchase voucher');
+
+    const netAmount = new Decimal(purchase.netAmount || 0);
+    const alreadyPaid = new Decimal(purchase.paidAmount || 0);
+    const currentDue = Decimal.max(0, netAmount.minus(alreadyPaid));
+
+    if (currentDue.lessThanOrEqualTo(0)) {
+      throw new Error('This purchase voucher is already fully paid');
+    }
+
+    const payAmt = data.amount !== undefined && data.amount !== '' && data.amount !== null
+      ? new Decimal(data.amount)
+      : currentDue;
+
+    if (payAmt.lessThanOrEqualTo(0)) {
+      throw new Error('Payment amount must be greater than 0');
+    }
+    if (payAmt.greaterThan(currentDue)) {
+      throw new Error(`Payment amount (₹${payAmt.toFixed(2)}) cannot exceed remaining due (₹${currentDue.toFixed(2)})`);
+    }
+
+    const newPaidAmount = alreadyPaid.plus(payAmt);
+    const newDueAmount = Decimal.max(0, netAmount.minus(newPaidAmount));
+    const paymentStatus = newDueAmount.lessThanOrEqualTo(0) ? 'PAID' : 'PARTIAL';
+    const paymentMode = data.paymentMode || 'CASH';
+    const pmtDate = data.date ? new Date(data.date) : new Date();
+
+    const updatedPurchase = await tx.purchase.update({
+      where: { id: purchaseId },
+      data: {
+        paidAmount: newPaidAmount.toNumber(),
+        dueAmount: newDueAmount.toNumber(),
+        paymentStatus,
+      },
+    });
+
+    const payNo = await getNextVoucherNumber(tx, 'PAY', 'payment', 'paymentNo');
+    const payment = await tx.payment.create({
+      data: {
+        paymentNo: payNo,
+        date: pmtDate,
+        partyId: purchase.partyId,
+        paymentType: 'PAYMENT_MADE',
+        paymentMode,
+        amount: payAmt.toNumber(),
+        accountName: data.accountName || 'Main Cash Account',
+        referenceNo: data.referenceNo || null,
+        notes: data.notes || `Settlement payment for Crop Purchase ${purchase.purchaseNo}`,
+        status: 'POSTED',
+      },
+    });
+
+    const latestLedger = await tx.partyLedger.findFirst({
+      where: { partyId: purchase.partyId },
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+    });
+
+    let signedBal = new Decimal(0);
+    if (latestLedger) {
+      const balVal = new Decimal(latestLedger.runningBalance || 0);
+      signedBal = latestLedger.balanceType === 'PAYABLE' ? balVal : balVal.negated();
+    } else if (purchase.party) {
+      const openVal = new Decimal(purchase.party.openingBalance || 0);
+      signedBal = purchase.party.balanceType === 'PAYABLE' ? openVal : openVal.negated();
+    }
+
+    const nextSignedBal = signedBal.minus(payAmt);
+    await tx.partyLedger.create({
+      data: {
+        partyId: purchase.partyId,
+        date: pmtDate,
+        voucherNo: payNo,
+        voucherType: 'PAYMENT_MADE',
+        debit: payAmt.toNumber(),
+        credit: 0.0,
+        runningBalance: nextSignedBal.abs().toNumber(),
+        balanceType: nextSignedBal.greaterThanOrEqualTo(0) ? 'PAYABLE' : 'RECEIVABLE',
+        narration: data.notes || `Payment for Crop Purchase ${purchase.purchaseNo} (${paymentMode})`,
+        referenceId: payment.id,
+        status: 'POSTED',
+      },
+    });
+
+    await recalculatePartyLedgerBalances(tx, purchase.partyId);
+
+    return { purchase: updatedPurchase, payment };
+  });
+}
+
+/**
+ * Update an existing Crop Purchase Voucher and synchronize items, stock, and party ledger.
+ */
+export async function updatePurchase(purchaseId, data) {
+  return await prisma.$transaction(async (tx) => {
+    const existing = await tx.purchase.findUnique({
+      where: { id: purchaseId },
+      include: { items: true, party: true },
+    });
+
+    if (!existing) throw new Error('Purchase voucher not found');
+    if (existing.status === 'CANCELLED') throw new Error('Cancelled purchase vouchers cannot be edited');
+
+    const existingItem = existing.items?.[0];
+    const godownId = data.godownId || existing.godownId;
+    const commodityId = data.commodityId || existingItem?.commodityId;
+    const unitId = data.unitId || existingItem?.unitId;
+
+    const unit = unitId ? await tx.unit.findUnique({ where: { id: unitId } }) : null;
+    const conversionFactor = new Decimal(unit?.baseConversionFactor || 100.0);
+
+    const displayQty = new Decimal(data.quantity ?? existingItem?.displayQuantity ?? 0);
+    const ratePerUnit = new Decimal(data.rate ?? existingItem?.ratePerUnit ?? 0);
+
+    if (displayQty.lessThanOrEqualTo(0)) throw new Error('Valid quantity is required');
+    if (ratePerUnit.lessThanOrEqualTo(0)) throw new Error('Valid rate is required');
+
+    const baseWeightKg = displayQty.times(conversionFactor);
+    const grossAmount = displayQty.times(ratePerUnit);
+
+    const labourCharges = new Decimal(data.labourCharges ?? existing.labourCharges ?? 0);
+    const labourPaidBy = data.labourPaidBy || 'FARMER';
+    const gstAmount = new Decimal(data.gstAmount ?? existing.gstAmount ?? 0);
+    const otherExpenses = new Decimal(data.otherExpenses ?? existing.otherExpenses ?? 0);
+    const baseDeductions = new Decimal(data.totalDeductions ?? 0);
+
+    const labourDeduction = labourPaidBy === 'FARMER' ? labourCharges : new Decimal(0);
+    const totalDeductions = baseDeductions.plus(labourDeduction);
+    const netAmount = Decimal.max(0, grossAmount.minus(totalDeductions));
+
+    const oldPaid = new Decimal(existing.paidAmount || 0);
+    const requestedPaid = data.advancePaid !== undefined && data.advancePaid !== ''
+      ? Decimal.max(0, new Decimal(data.advancePaid))
+      : oldPaid;
+    const newPaid = Decimal.min(netAmount, requestedPaid);
+    const dueAmount = Decimal.max(0, netAmount.minus(newPaid));
+
+    let paymentStatus = 'UNPAID';
+    if (dueAmount.lessThanOrEqualTo(0)) {
+      paymentStatus = 'PAID';
+    } else if (newPaid.greaterThan(0)) {
+      paymentStatus = 'PARTIAL';
+    }
+
+    const purchaseDate = data.date ? new Date(data.date) : existing.date;
+    const promisedDate = data.promisedDate ? new Date(data.promisedDate) : (data.promisedDate === '' ? null : existing.promisedDate);
+
+    // 1. Update Purchase
+    const updatedPurchase = await tx.purchase.update({
+      where: { id: purchaseId },
+      data: {
+        date: purchaseDate,
+        godownId,
+        grossAmount: grossAmount.toNumber(),
+        labourCharges: labourCharges.toNumber(),
+        gstAmount: gstAmount.toNumber(),
+        otherExpenses: otherExpenses.toNumber(),
+        totalDeductions: totalDeductions.toNumber(),
+        netAmount: netAmount.toNumber(),
+        paidAmount: newPaid.toNumber(),
+        dueAmount: dueAmount.toNumber(),
+        promisedDate,
+        paymentStatus,
+        parchiUrl: data.parchiUrl !== undefined ? (data.parchiUrl || null) : existing.parchiUrl,
+        notes: data.notes !== undefined ? data.notes : existing.notes,
+      },
+    });
+
+    // 2. Update PurchaseItem
+    if (existingItem) {
+      await tx.purchaseItem.update({
+        where: { id: existingItem.id },
+        data: {
+          commodityId,
+          unitId: unit?.id || existingItem.unitId,
+          netWeightKg: baseWeightKg.toNumber(),
+          displayQuantity: displayQty.toNumber(),
+          ratePerUnit: ratePerUnit.toNumber(),
+          amount: grossAmount.toNumber(),
+        },
+      });
+    } else {
+      await tx.purchaseItem.create({
+        data: {
+          purchaseId,
+          commodityId,
+          unitId: unit?.id || unitId,
+          netWeightKg: baseWeightKg.toNumber(),
+          displayQuantity: displayQty.toNumber(),
+          ratePerUnit: ratePerUnit.toNumber(),
+          amount: grossAmount.toNumber(),
+        },
+      });
+    }
+
+    // 3. Update StockMovement
+    const stockMovement = await tx.stockMovement.findFirst({
+      where: { purchaseId, movementType: 'PURCHASE_IN' },
+    });
+    if (stockMovement) {
+      await tx.stockMovement.update({
+        where: { id: stockMovement.id },
+        data: {
+          commodityId,
+          godownId,
+          displayQuantity: displayQty.toNumber(),
+          displayUnit: unit?.code || stockMovement.displayUnit,
+          baseQuantityKg: baseWeightKg.toNumber(),
+        },
+      });
+    }
+
+    // 4. Update Purchase PartyLedger entry
+    const purchaseLedger = await tx.partyLedger.findFirst({
+      where: { referenceId: purchaseId, voucherType: 'PURCHASE' },
+    });
+    if (purchaseLedger) {
+      await tx.partyLedger.update({
+        where: { id: purchaseLedger.id },
+        data: {
+          date: purchaseDate,
+          credit: netAmount.toNumber(),
+          narration: `Crop Purchase: ${displayQty.toString()} ${unit?.code || 'QTL'} (Ref: ${existing.purchaseNo})`,
+        },
+      });
+    }
+
+    // 5. Reconcile paidAmount delta with Payment & PartyLedger
+    const paidDiff = newPaid.minus(oldPaid);
+    if (paidDiff.greaterThan(0)) {
+      const payNo = await getNextVoucherNumber(tx, 'PAY', 'payment', 'paymentNo');
+      const payment = await tx.payment.create({
+        data: {
+          paymentNo: payNo,
+          date: purchaseDate,
+          partyId: existing.partyId,
+          paymentType: 'PAYMENT_MADE',
+          paymentMode: data.paymentMode || 'CASH',
+          amount: paidDiff.toNumber(),
+          accountName: 'Main Cash Account',
+          notes: `Payment added for Crop Purchase ${existing.purchaseNo}`,
+          status: 'POSTED',
+        },
+      });
+
+      await tx.partyLedger.create({
+        data: {
+          partyId: existing.partyId,
+          date: purchaseDate,
+          voucherNo: payNo,
+          voucherType: 'PAYMENT_MADE',
+          debit: paidDiff.toNumber(),
+          credit: 0.0,
+          runningBalance: 0,
+          balanceType: 'PAYABLE',
+          narration: `Payment for ${existing.purchaseNo}`,
+          referenceId: payment.id,
+          status: 'POSTED',
+        },
+      });
+    } else if (paidDiff.lessThan(0)) {
+      let toReduce = paidDiff.abs();
+      const linkedPayments = await tx.payment.findMany({
+        where: {
+          partyId: existing.partyId,
+          paymentType: 'PAYMENT_MADE',
+          notes: { contains: existing.purchaseNo },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      for (const pmt of linkedPayments) {
+        if (toReduce.lessThanOrEqualTo(0)) break;
+        const pmtAmt = new Decimal(pmt.amount || 0);
+        if (pmtAmt.lessThanOrEqualTo(toReduce)) {
+          await tx.partyLedger.deleteMany({ where: { referenceId: pmt.id } });
+          await tx.payment.delete({ where: { id: pmt.id } });
+          toReduce = toReduce.minus(pmtAmt);
+        } else {
+          const reducedAmt = pmtAmt.minus(toReduce).toNumber();
+          await tx.payment.update({ where: { id: pmt.id }, data: { amount: reducedAmt } });
+          await tx.partyLedger.updateMany({ where: { referenceId: pmt.id }, data: { debit: reducedAmt } });
+          toReduce = new Decimal(0);
+        }
+      }
+    }
+
+    // 6. Recalculate running balances across the party ledger
+    await recalculatePartyLedgerBalances(tx, existing.partyId);
+
+    return updatedPurchase;
+  });
+}

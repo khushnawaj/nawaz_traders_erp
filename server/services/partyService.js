@@ -80,16 +80,74 @@ export async function getAllParties({ search = '', role = '', status = 'ACTIVE' 
         take: 1,
         select: { runningBalance: true, balanceType: true },
       },
+      purchases: {
+        where: { status: 'POSTED' },
+        select: {
+          id: true,
+          purchaseNo: true,
+          netAmount: true,
+          date: true,
+          items: {
+            select: {
+              displayQuantity: true,
+              netWeightKg: true,
+              amount: true,
+              commodity: {
+                select: { name: true, localName: true, code: true },
+              },
+              unit: {
+                select: { code: true },
+              },
+            },
+          },
+        },
+      },
     },
     orderBy: { createdAt: 'desc' },
   });
 
   return parties.map((p) => {
     const latest = p.ledgerEntries?.[0];
+    const purchases = p.purchases || [];
+
+    // Calculate total procurement amount across all purchases & grains
+    let totalPurchasedAmount = 0;
+    let totalPurchasedWeight = 0;
+    const grainMap = {}; // commodityName -> { name, qty, unit, amount }
+
+    purchases.forEach((pur) => {
+      totalPurchasedAmount += parseFloat(pur.netAmount || 0);
+
+      (pur.items || []).forEach((item) => {
+        const commName = item.commodity?.localName || item.commodity?.name || 'Crop';
+        const unitCode = item.unit?.code || 'QTL';
+        const weight = parseFloat(item.displayQuantity || 0);
+        const amt = parseFloat(item.amount || 0);
+        totalPurchasedWeight += weight;
+
+        if (!grainMap[commName]) {
+          grainMap[commName] = {
+            name: commName,
+            qty: 0,
+            unit: unitCode,
+            amount: 0,
+          };
+        }
+        grainMap[commName].qty += weight;
+        grainMap[commName].amount += amt;
+      });
+    });
+
+    const grainsSummary = Object.values(grainMap);
+
     return {
       ...p,
       currentBalance: latest ? parseFloat(latest.runningBalance) : parseFloat(p.openingBalance || 0),
       currentBalanceType: latest ? latest.balanceType : p.balanceType,
+      totalPurchasedAmount,
+      totalPurchasedWeight,
+      totalPurchasesCount: purchases.length,
+      grainsSummary,
     };
   });
 }
@@ -170,41 +228,48 @@ export async function getPartyProfileById(id) {
     where: { id },
     include: {
       ledgerEntries: {
-        orderBy: { date: 'desc' },
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
         take: 100,
       },
       purchases: {
-        orderBy: { date: 'desc' },
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
         take: 50,
         include: {
-          godown: { select: { name: true } },
+          godown: { select: { id: true, name: true } },
           items: {
             include: {
-              commodity: { select: { name: true, localName: true } },
-              unit: { select: { code: true } },
+              commodity: { select: { id: true, name: true, localName: true } },
+              unit: { select: { id: true, code: true } },
             },
           },
         },
       },
       sales: {
-        orderBy: { date: 'desc' },
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
         take: 50,
         include: {
-          godown: { select: { name: true } },
+          godown: { select: { id: true, name: true } },
           items: {
             include: {
-              commodity: { select: { name: true, localName: true } },
-              unit: { select: { code: true } },
+              commodity: { select: { id: true, name: true, localName: true } },
+              unit: { select: { id: true, code: true } },
             },
           },
         },
       },
       payments: {
-        orderBy: { date: 'desc' },
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
         take: 50,
       },
     },
   });
 
-  return party;
+  if (!party) return null;
+
+  const latestLedger = party.ledgerEntries?.[0];
+  return {
+    ...party,
+    currentBalance: latestLedger ? parseFloat(latestLedger.runningBalance) : parseFloat(party.openingBalance || 0),
+    currentBalanceType: latestLedger ? latestLedger.balanceType : party.balanceType,
+  };
 }

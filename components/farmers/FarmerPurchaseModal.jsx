@@ -4,7 +4,8 @@ import { useState, useEffect } from 'react';
 import { X, Wheat, Calendar, Calculator, Scale, Plus, Check, Truck, CreditCard, DollarSign, Upload, FileText, Image as ImageIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = null, onSuccess }) {
+export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = null, initialData = null, onSuccess }) {
+  const isEditMode = Boolean(initialData?.id);
   const [farmers, setFarmers] = useState([]);
   const [commodities, setCommodities] = useState([]);
   const [units, setUnits] = useState([]);
@@ -84,14 +85,61 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
       }
       if (gdnRes.success) setGodowns(gdnRes.data || []);
 
-      setFormData((prev) => ({
-        ...prev,
-        partyId: defaultFarmer?.id || partiesRes.data?.[0]?.id || '',
-        commodityId: cmdRes.data?.commodities?.[0]?.id || '',
-        unitId: cmdRes.data?.units?.find((u) => u.code === 'QTL')?.id || cmdRes.data?.units?.[0]?.id || '',
-        godownId: gdnRes.data?.[0]?.id || '',
-        date: new Date().toISOString().split('T')[0],
-      }));
+      if (initialData?.id) {
+        const item = initialData.items?.[0];
+        const labour = parseFloat(initialData.labourCharges || 0);
+        const totDed = parseFloat(initialData.totalDeductions || 0);
+        const inferredLabourPaidBy = labour > 0 && totDed >= labour ? 'FARMER' : (labour > 0 ? 'BUYER' : 'FARMER');
+        const baseDed = inferredLabourPaidBy === 'FARMER' ? Math.max(0, totDed - labour) : totDed;
+
+        setPalledariMode('FIXED');
+        setBagCount('');
+        setPalledariRate(labour > 0 ? String(labour) : '');
+
+        setFormData({
+          partyId: initialData.partyId || defaultFarmer?.id || partiesRes.data?.[0]?.id || '',
+          commodityId: item?.commodityId || item?.commodity?.id || cmdRes.data?.commodities?.[0]?.id || '',
+          unitId: item?.unitId || item?.unit?.id || cmdRes.data?.units?.find((u) => u.code === 'QTL')?.id || '',
+          godownId: initialData.godownId || initialData.godown?.id || gdnRes.data?.[0]?.id || '',
+          quantity: item?.displayQuantity ? String(item.displayQuantity) : '',
+          rate: item?.ratePerUnit ? String(item.ratePerUnit) : '',
+          labourCharges: String(labour),
+          labourPaidBy: inferredLabourPaidBy,
+          gstAmount: String(initialData.gstAmount || 0),
+          otherExpenses: String(initialData.otherExpenses || 0),
+          totalDeductions: String(baseDed),
+          advancePaid: String(initialData.paidAmount || 0),
+          paymentMode: 'CASH',
+          promisedDate: initialData.promisedDate ? new Date(initialData.promisedDate).toISOString().split('T')[0] : '',
+          date: initialData.date ? new Date(initialData.date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+          notes: initialData.notes || '',
+          parchiUrl: initialData.parchiUrl || '',
+        });
+      } else {
+        setPalledariMode('PER_BAG');
+        setBagCount('');
+        setPalledariRate('');
+
+        setFormData({
+          partyId: defaultFarmer?.id || partiesRes.data?.[0]?.id || '',
+          commodityId: cmdRes.data?.commodities?.[0]?.id || '',
+          unitId: cmdRes.data?.units?.find((u) => u.code === 'QTL')?.id || cmdRes.data?.units?.[0]?.id || '',
+          godownId: gdnRes.data?.[0]?.id || '',
+          quantity: '',
+          rate: '',
+          labourCharges: '0',
+          labourPaidBy: 'FARMER',
+          gstAmount: '0',
+          otherExpenses: '0',
+          totalDeductions: '0',
+          advancePaid: '0',
+          paymentMode: 'CASH',
+          promisedDate: '',
+          date: new Date().toISOString().split('T')[0],
+          notes: '',
+          parchiUrl: '',
+        });
+      }
     } catch (err) {
       console.error('Error loading dropdowns:', err);
     } finally {
@@ -103,7 +151,7 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
     if (isOpen) {
       loadInitialData();
     }
-  }, [isOpen, defaultFarmer]);
+  }, [isOpen, defaultFarmer, initialData]);
 
   // Recalculate Palledari / Labour Charges whenever bags, Palledari rate, or mode changes
   useEffect(() => {
@@ -201,8 +249,11 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
     setSubmitting(true);
 
     try {
-      const res = await fetch('/api/purchases', {
-        method: 'POST',
+      const endpoint = isEditMode ? `/api/purchases/${initialData.id}` : '/api/purchases';
+      const method = isEditMode ? 'PUT' : 'POST';
+
+      const res = await fetch(endpoint, {
+        method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...formData,
@@ -213,17 +264,19 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
           otherExpenses: other,
           totalDeductions: deductions,
           advancePaid: advance,
-          notes: `${formData.notes ? formData.notes + ' | ' : ''}Bags: ${bagCount || 'N/A'}, Palledari: ₹${labour}`,
+          notes: isEditMode
+            ? formData.notes
+            : `${formData.notes ? formData.notes + ' | ' : ''}Bags: ${bagCount || 'N/A'}, Palledari: ₹${labour}`,
         }),
       });
 
       const json = await res.json();
 
       if (!res.ok) {
-        throw new Error(json.error || 'Failed to record purchase');
+        throw new Error(json.error || `Failed to ${isEditMode ? 'update' : 'record'} purchase`);
       }
 
-      toast.success('Crop Purchase Voucher Recorded Successfully!');
+      toast.success(isEditMode ? 'Crop Purchase Voucher Updated Successfully!' : 'Crop Purchase Voucher Recorded Successfully!');
       if (onSuccess) onSuccess(json.data);
       onClose();
     } catch (err) {
@@ -243,7 +296,9 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
               <Wheat className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div>
-              <h2 className="font-semibold text-sm sm:text-lg text-white">Record Crop Purchase Voucher</h2>
+              <h2 className="font-semibold text-sm sm:text-lg text-white">
+                {isEditMode ? `Edit Crop Purchase (${initialData.purchaseNo})` : 'Record Crop Purchase Voucher'}
+              </h2>
               <p className="text-[10px] sm:text-xs text-emerald-200/80 font-normal">Procurement Voucher, Palledari Charges & Settlement</p>
             </div>
           </div>
@@ -274,7 +329,7 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
               <select
                 value={formData.partyId}
                 onChange={(e) => setFormData({ ...formData, partyId: e.target.value })}
-                disabled={Boolean(defaultFarmer)}
+                disabled={Boolean(defaultFarmer) || isEditMode}
                 className="app-select disabled:opacity-70"
               >
                 {farmers.map((f) => (
@@ -565,9 +620,20 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
           {/* Settlement: Advance Paid & Promised Payment Date */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="app-label text-emerald-700 dark:text-emerald-400">
-                <CreditCard className="w-3.5 h-3.5" /> Advance Paid (₹)
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="app-label text-emerald-700 dark:text-emerald-400">
+                  <CreditCard className="w-3.5 h-3.5" /> {isEditMode ? 'Total Paid (₹)' : 'Advance Paid (₹)'}
+                </label>
+                {netAmount > 0 && dueAmount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, advancePaid: netAmount.toFixed(2) }))}
+                    className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline mb-1"
+                  >
+                    Mark Full Paid
+                  </button>
+                )}
+              </div>
               <input
                 type="number"
                 step="0.01"
@@ -729,7 +795,9 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
               disabled={submitting}
               className="w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white font-semibold text-xs shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50 min-h-[42px]"
             >
-              {submitting ? 'Saving Voucher...' : 'Save Crop Purchase Voucher'}
+              {submitting
+                ? (isEditMode ? 'Updating Voucher...' : 'Saving Voucher...')
+                : (isEditMode ? 'Update Purchase Voucher' : 'Save Crop Purchase Voucher')}
             </button>
           </div>
         </form>
