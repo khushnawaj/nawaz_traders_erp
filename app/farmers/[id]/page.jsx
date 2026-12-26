@@ -24,7 +24,9 @@ import {
   Building2,
   FileText,
   Calendar,
-  Sparkles
+  Sparkles,
+  Trash2,
+  LoaderCircle
 } from 'lucide-react';
 import FarmerPaymentModal from '@/components/farmers/FarmerPaymentModal';
 import FarmerPurchaseModal from '@/components/farmers/FarmerPurchaseModal';
@@ -47,11 +49,14 @@ export default function FarmerProfilePage() {
   const [selectedAdvance, setSelectedAdvance] = useState(null);
   const [isAdvanceModalOpen, setIsAdvanceModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isPurchaseModalOpen, setIsPurchaseModalOpen] = useState(false);
   const [editingPurchase, setEditingPurchase] = useState(null);
   const [payingPurchase, setPayingPurchase] = useState(null);
+  const [editingPayment, setEditingPayment] = useState(null);
+  const [deletingRecordId, setDeletingRecordId] = useState(null);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
@@ -88,6 +93,41 @@ export default function FarmerProfilePage() {
     }
   };
 
+  const loadOlder = async (section) => {
+    if (!farmer || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const existing = farmer[section === 'ledger' ? 'ledgerEntries' : section] || [];
+      const response = await fetch(`/api/parties/${id}?section=${section}&skip=${existing.length}`);
+      const json = await response.json();
+      if (!response.ok || !json.success) throw new Error(json.error || 'Could not load older records');
+      const key = section === 'ledger' ? 'ledgerEntries' : section;
+      setFarmer((current) => current ? { ...current, [key]: [...(current[key] || []), ...json.data.entries] } : current);
+    } catch (error) {
+      toast.error(error.message || 'Could not load older records');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const deleteRecord = async (type, record) => {
+    const label = type === 'purchase' ? 'purchase voucher' : 'payment';
+    if (!window.confirm(`Delete this ${label}? This will also update the farmer balance and cashbook.`)) return;
+    setDeletingRecordId(record.id);
+    try {
+      const endpoint = type === 'purchase' ? `/api/purchases/${record.id}` : `/api/payments/${record.id}`;
+      const response = await fetch(endpoint, { method: 'DELETE' });
+      const json = await response.json();
+      if (!response.ok || !json.success) throw new Error(json.error || `Could not delete ${label}`);
+      toast.success(json.message || `${label} deleted.`);
+      await fetchProfile();
+    } catch (error) {
+      toast.error(error.message || `Could not delete ${label}`);
+    } finally {
+      setDeletingRecordId(null);
+    }
+  };
+
   useEffect(() => {
     fetchProfile();
   }, [id]);
@@ -103,7 +143,9 @@ export default function FarmerProfilePage() {
   };
 
   const handleShareWhatsApp = () => {
-    const balanceStr = `${formatCurrency(farmer.openingBalance)} (${farmer.balanceType === 'RECEIVABLE' ? 'लेने हैं / Advance' : 'देने हैं / Payable'})`;
+    const balance = farmer.currentBalance ?? farmer.openingBalance;
+    const balanceType = farmer.currentBalanceType || farmer.balanceType;
+    const balanceStr = `${formatCurrency(balance)} (${balanceType === 'RECEIVABLE' ? 'लेने हैं / Advance' : 'देने हैं / Payable'})`;
     const message = `*NAWAZ TRADERS - FARMER STATEMENT*\n*Farmer Name:* ${farmer.name}\n*Farmer Code:* ${farmer.partyCode}\n*Mobile:* ${farmer.phone || 'N/A'}\n*Village:* ${farmer.address || 'N/A'}\n*Pending Balance:* ${balanceStr}\n\nThank you for doing business with Nawaz Traders!`;
     const cleanPhone = farmer.phone ? farmer.phone.replace(/[^0-9]/g, '') : '';
     const phoneParam = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
@@ -221,7 +263,7 @@ export default function FarmerProfilePage() {
                   {farmer.name}
                 </h1>
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
-                  <CheckCircle2 className="w-3 h-3" /> Verified Kisan
+                  <CheckCircle2 className="w-3 h-3" /> {farmer.aadhaarDocUrl || farmer.bankDocUrl ? 'Documents on file' : 'Farmer profile'}
                 </span>
                 <button
                   onClick={() => setIsEditModalOpen(true)}
@@ -661,6 +703,15 @@ export default function FarmerProfilePage() {
                             >
                               <Edit className="w-3 h-3" /> Edit
                             </button>
+                            <button
+                              onClick={() => deleteRecord('purchase', pur)}
+                              disabled={deletingRecordId === pur.id}
+                              className="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-[10px] font-bold inline-flex items-center gap-1 disabled:opacity-50"
+                              title="Delete Purchase Voucher"
+                            >
+                              {deletingRecordId === pur.id ? <LoaderCircle className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+                              Delete
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -668,6 +719,13 @@ export default function FarmerProfilePage() {
                   })}
                 </tbody>
               </table>
+            </div>
+          )}
+          {(farmer._count?.purchases || 0) > (farmer.purchases?.length || 0) && (
+            <div className="p-3 text-center border-t border-slate-200/60 dark:border-slate-800/60">
+              <button disabled={loadingMore} onClick={() => loadOlder('purchases')} className="text-xs font-semibold text-emerald-600 disabled:opacity-50">
+                {loadingMore ? <span className="inline-flex items-center gap-1"><LoaderCircle className="w-3 h-3 animate-spin" /> Loading…</span> : 'Load older purchases'}
+              </button>
             </div>
           )}
         </div>
@@ -726,6 +784,13 @@ export default function FarmerProfilePage() {
               </table>
             </div>
           )}
+          {(farmer._count?.ledgerEntries || 0) > (farmer.ledgerEntries?.length || 0) && (
+            <div className="p-3 text-center border-t border-slate-200/60 dark:border-slate-800/60">
+              <button disabled={loadingMore} onClick={() => loadOlder('ledger')} className="text-xs font-semibold text-emerald-600 disabled:opacity-50">
+                {loadingMore ? <span className="inline-flex items-center gap-1"><LoaderCircle className="w-3 h-3 animate-spin" /> Loading…</span> : 'Load older ledger entries'}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -748,11 +813,13 @@ export default function FarmerProfilePage() {
                     <th className="p-3">Mode</th>
                     <th className="p-3">Account</th>
                     <th className="p-3 text-right">Amount</th>
+                    <th className="p-3 text-center">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/60 font-medium">
-                  {farmer.payments.map((pmt) => (
-                    <tr key={pmt.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                  {farmer.payments.map((pmt) => {
+                    const sourceManaged = ['FARMER PURCHASE ADVANCE', 'FARMER PURCHASE PAYMENT', 'FARMER KHET ADVANCE'].includes(pmt.accountingEntry?.category) || pmt.notes?.includes('Purchase') || pmt.notes?.includes('Farmer Khet Advance Disbursed');
+                    return <tr key={pmt.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
                       <td className="p-3 font-semibold text-slate-900 dark:text-white">{pmt.paymentNo}</td>
                       <td className="p-3 text-slate-600 dark:text-slate-400">{new Date(pmt.date).toLocaleDateString('en-IN')}</td>
                       <td className="p-3">
@@ -763,10 +830,27 @@ export default function FarmerProfilePage() {
                       <td className="p-3 text-slate-700 dark:text-slate-300">{pmt.paymentMode}</td>
                       <td className="p-3 text-slate-600 dark:text-slate-400">{pmt.accountName}</td>
                       <td className="p-3 text-right font-semibold text-slate-900 dark:text-white">{formatCurrency(pmt.amount)}</td>
-                    </tr>
-                  ))}
+                      <td className="p-3 text-center">
+                        <div className="flex justify-center gap-1">
+                          <button onClick={() => setEditingPayment(pmt)} disabled={sourceManaged} title={sourceManaged ? 'Edit this amount or date on its purchase or advance record.' : 'Edit payment'} className="px-2 py-1 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10px] font-semibold inline-flex items-center gap-1 disabled:opacity-40">
+                            <Edit className="w-3 h-3" /> Edit
+                          </button>
+                          <button onClick={() => deleteRecord('payment', pmt)} disabled={sourceManaged || deletingRecordId === pmt.id} title={sourceManaged ? 'Delete this from its purchase or advance record.' : 'Delete payment'} className="px-2 py-1 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[10px] font-semibold inline-flex items-center gap-1 disabled:opacity-50">
+                            {deletingRecordId === pmt.id ? <LoaderCircle className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />} Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>;
+                  })}
                 </tbody>
               </table>
+            </div>
+          )}
+          {(farmer._count?.payments || 0) > (farmer.payments?.length || 0) && (
+            <div className="p-3 text-center border-t border-slate-200/60 dark:border-slate-800/60">
+              <button disabled={loadingMore} onClick={() => loadOlder('payments')} className="text-xs font-semibold text-emerald-600 disabled:opacity-50">
+                {loadingMore ? <span className="inline-flex items-center gap-1"><LoaderCircle className="w-3 h-3 animate-spin" /> Loading…</span> : 'Load older payments'}
+              </button>
             </div>
           )}
         </div>
@@ -843,10 +927,14 @@ export default function FarmerProfilePage() {
 
       {/* Modals */}
       <FarmerPaymentModal
-        isOpen={isPaymentModalOpen}
-        onClose={() => setIsPaymentModalOpen(false)}
+        isOpen={isPaymentModalOpen || Boolean(editingPayment)}
+        onClose={() => {
+          setIsPaymentModalOpen(false);
+          setEditingPayment(null);
+        }}
         farmerId={farmer.id}
         farmerName={farmer.name}
+        initialPayment={editingPayment}
         onSuccess={() => fetchProfile()}
       />
 

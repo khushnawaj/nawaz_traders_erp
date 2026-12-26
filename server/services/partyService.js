@@ -4,16 +4,16 @@ import Decimal from 'decimal.js';
 /**
  * Get summary metrics for parties (Total Receivables, Total Payables, Active Farmers, Rice Mills)
  */
-export async function getPartySummaryStats() {
+export async function getPartySummaryStats({ role = '' } = {}) {
   const parties = await prisma.party.findMany({
-    where: { status: 'ACTIVE' },
+    where: { status: 'ACTIVE', ...(role && role !== 'ALL' ? { roles: { has: role } } : {}) },
     select: {
       id: true,
       openingBalance: true,
       balanceType: true,
       roles: true,
       ledgerEntries: {
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
         take: 1,
         select: { runningBalance: true, balanceType: true },
       },
@@ -68,6 +68,7 @@ export async function getAllParties({ search = '', role = '', status = 'ACTIVE' 
       { name: { contains: search, mode: 'insensitive' } },
       { partyCode: { contains: search, mode: 'insensitive' } },
       { phone: { contains: search, mode: 'insensitive' } },
+      { address: { contains: search, mode: 'insensitive' } },
       { city: { contains: search, mode: 'insensitive' } },
     ];
   }
@@ -76,7 +77,7 @@ export async function getAllParties({ search = '', role = '', status = 'ACTIVE' 
     where,
     include: {
       ledgerEntries: {
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
         take: 1,
         select: { runningBalance: true, balanceType: true },
       },
@@ -227,6 +228,7 @@ export async function getPartyProfileById(id) {
   const party = await prisma.party.findUnique({
     where: { id },
     include: {
+      _count: { select: { ledgerEntries: true, purchases: true, sales: true, payments: true } },
       ledgerEntries: {
         orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
         take: 100,
@@ -260,6 +262,7 @@ export async function getPartyProfileById(id) {
       payments: {
         orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
         take: 50,
+        include: { accountingEntry: { select: { category: true } } },
       },
     },
   });

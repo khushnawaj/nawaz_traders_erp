@@ -14,6 +14,40 @@ export async function GET(request, context) {
       );
     }
 
+    const { searchParams } = new URL(request.url);
+    const section = searchParams.get('section');
+    if (section) {
+      const skip = Math.max(0, Number.parseInt(searchParams.get('skip') || '0', 10) || 0);
+      const take = 50;
+      let entries;
+      let total;
+      if (section === 'ledger') {
+        [entries, total] = await Promise.all([
+          prisma.partyLedger.findMany({ where: { partyId: id }, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], skip, take }),
+          prisma.partyLedger.count({ where: { partyId: id } }),
+        ]);
+      } else if (section === 'purchases') {
+        [entries, total] = await Promise.all([
+          prisma.purchase.findMany({
+            where: { partyId: id }, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], skip, take,
+            include: {
+              godown: { select: { id: true, name: true } },
+              items: { include: { commodity: { select: { id: true, name: true, localName: true } }, unit: { select: { id: true, code: true } } } },
+            },
+          }),
+          prisma.purchase.count({ where: { partyId: id } }),
+        ]);
+      } else if (section === 'payments') {
+        [entries, total] = await Promise.all([
+          prisma.payment.findMany({ where: { partyId: id }, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], skip, take, include: { accountingEntry: { select: { category: true } } } }),
+          prisma.payment.count({ where: { partyId: id } }),
+        ]);
+      } else {
+        return NextResponse.json({ success: false, error: 'Unknown profile section' }, { status: 400 });
+      }
+      return NextResponse.json({ success: true, data: { entries, total, hasMore: skip + entries.length < total } });
+    }
+
     const party = await getPartyProfileById(id);
 
     if (!party) {

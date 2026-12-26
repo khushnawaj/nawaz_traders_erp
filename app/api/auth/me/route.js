@@ -51,9 +51,16 @@ export async function GET(request) {
       user,
     });
   } catch (error) {
+    console.error('Failed to load authenticated user:', error);
     return NextResponse.json(
-      { success: false, user: null },
-      { status: 401 }
+      {
+        success: false,
+        user: null,
+        error: process.env.NODE_ENV === 'development'
+          ? 'Could not verify the session because the user database is unavailable.'
+          : 'Could not verify the session.',
+      },
+      { status: 500 }
     );
   }
 }

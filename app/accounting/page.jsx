@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
   Banknote,
   BookOpen,
   Calendar,
@@ -52,7 +50,7 @@ const blankEntry = (direction = 'OUT') => ({
 export default function AccountingPage() {
   const [accounts, setAccounts] = useState([]);
   const [entries, setEntries] = useState([]);
-  const [summary, setSummary] = useState({ openingBalance: 0, totalIn: 0, totalOut: 0, closingBalance: 0 });
+  const [dailySummaries, setDailySummaries] = useState([]);
   const [parties, setParties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -62,15 +60,12 @@ export default function AccountingPage() {
   const [datePreset, setDatePreset] = useState('TODAY'); // TODAY, YESTERDAY, MONTH, ALL, CUSTOM
   const [fromDate, setFromDate] = useState(today());
   const [toDate, setToDate] = useState(today());
-  const [typeFilter, setTypeFilter] = useState('ALL'); // ALL, IN, OUT, CHEQUE
   const [searchText, setSearchText] = useState('');
 
   // Modals & Editing State
   const [showEntry, setShowEntry] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [editingTransferPair, setEditingTransferPair] = useState(false);
-  const [clearingEntry, setClearingEntry] = useState(null);
-  const [clearAccountId, setClearAccountId] = useState('');
   const [showAccount, setShowAccount] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(() => blankEntry('OUT'));
@@ -120,7 +115,7 @@ export default function AccountingPage() {
 
       setAccounts(accountJson.data);
       setEntries(entryJson.data);
-      if (entryJson.summary) setSummary(entryJson.summary);
+      setDailySummaries(entryJson.dailySummaries || []);
       setParties(partyJson.success ? partyJson.data : []);
       setForm((current) => ({
         ...current,
@@ -145,10 +140,6 @@ export default function AccountingPage() {
 
   const visibleEntries = useMemo(() => {
     return entries.filter((entry) => {
-      if (typeFilter === 'IN' && entry.direction !== 'IN') return false;
-      if (typeFilter === 'OUT' && entry.direction !== 'OUT') return false;
-      if (typeFilter === 'CHEQUE' && entry.paymentMode !== 'CHEQUE') return false;
-
       if (searchText.trim()) {
         const q = searchText.trim().toLowerCase();
         const fields = [
@@ -165,7 +156,7 @@ export default function AccountingPage() {
       }
       return true;
     });
-  }, [entries, typeFilter, searchText]);
+  }, [entries, searchText]);
 
   const openNewEntry = (direction = 'OUT') => {
     setEditingId(null);
@@ -234,26 +225,6 @@ export default function AccountingPage() {
     }
   };
 
-  const clearCheque = async (event) => {
-    event.preventDefault();
-    if (!clearingEntry || !clearAccountId) return toast.error('Choose a cash or bank account.');
-    try {
-      const response = await fetch(`/api/accounting/transactions/${clearingEntry.id}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accountId: clearAccountId }),
-      });
-      const json = await response.json();
-      if (!json.success) throw new Error(json.error || 'Could not update cheque');
-      toast.success(json.data.chequeStatus === 'CASHED' ? 'Cheque cashed into cash account' : 'Cheque deposited into bank account');
-      setClearingEntry(null);
-      setClearAccountId('');
-      await load();
-    } catch (err) {
-      toast.error(err.message);
-    }
-  };
-
   const exportCsv = async () => {
     try {
       const params = new URLSearchParams({ all: 'true' });
@@ -264,17 +235,14 @@ export default function AccountingPage() {
       const json = await response.json();
       if (!json.success) throw new Error(json.error || 'Could not export ledger');
       const rows = json.data.filter((entry) => {
-        if (typeFilter === 'IN' && entry.direction !== 'IN') return false;
-        if (typeFilter === 'OUT' && entry.direction !== 'OUT') return false;
-        if (typeFilter === 'CHEQUE' && entry.paymentMode !== 'CHEQUE') return false;
         if (!searchText.trim()) return true;
         const q = searchText.trim().toLowerCase();
         return [entry.personName, entry.party?.name, entry.category, entry.notes, entry.checkNumber, entry.checkOwner, entry.referenceNo, entry.account?.name]
           .some((value) => value && String(value).toLowerCase().includes(q));
       });
-      const columns = ['Date', 'Direction', 'Amount', 'Account', 'Person / Party', 'Category', 'Payment method', 'Cheque number', 'Cheque owner', 'Cheque status', 'Reference', 'Notes', 'Running balance'];
+      const columns = ['Date', 'Direction', 'Amount', 'Account', 'Person / Party', 'Category', 'Payment method', 'Cheque number', 'Cheque owner', 'Reference', 'Notes', 'Running balance'];
       const escape = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
-      const csv = [columns, ...rows.map((entry) => [new Date(entry.date).toISOString().slice(0, 10), entry.direction, entry.amount, entry.account?.name, entry.personName || entry.party?.name, entry.category, entry.paymentMode, entry.checkNumber, entry.checkOwner, entry.chequeStatus, entry.referenceNo, entry.notes, entry.runningBalance])]
+      const csv = [columns, ...rows.map((entry) => [new Date(entry.date).toISOString().slice(0, 10), entry.direction, entry.amount, entry.account?.name, entry.personName || entry.party?.name, entry.category, entry.paymentMode, entry.checkNumber, entry.checkOwner, entry.referenceNo, entry.notes, entry.runningBalance])]
         .map((row) => row.map(escape).join(',')).join('\r\n');
       const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }));
       const link = document.createElement('a');
@@ -386,6 +354,9 @@ export default function AccountingPage() {
           <p className="text-xs text-slate-500 mt-1">
             Track where money came from (Bank / Cheque / Whose Cheque), whom you paid, and daily Opening → Closing balance.
           </p>
+          <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-2">
+            Example: receive a customer cheque into Bank → transfer Bank to Cash when withdrawn → record Money OUT to the next person.
+          </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -400,14 +371,7 @@ export default function AccountingPage() {
             disabled={!accounts.length}
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 px-3.5 py-2.5 text-xs font-bold text-white shadow-sm transition"
           >
-            <ArrowDownLeft className="w-4 h-4" /> Money IN (Received)
-          </button>
-          <button
-            onClick={() => openNewEntry('OUT')}
-            disabled={!accounts.length}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 px-3.5 py-2.5 text-xs font-bold text-white shadow-sm transition"
-          >
-            <ArrowUpRight className="w-4 h-4" /> Money OUT (Paid)
+            + New Transaction
           </button>
           <button
             onClick={exportCsv}
@@ -510,49 +474,31 @@ export default function AccountingPage() {
         ))}
       </section>
 
-      {/* Daily Accounting Balancing Strip (Opening + IN - OUT = Closing) */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="glass-card rounded-2xl p-4 border border-slate-200 dark:border-slate-800">
-          <div className="text-[10px] uppercase font-bold tracking-wider text-slate-500">
-            Opening Balance {fromDate ? `(${new Date(fromDate).toLocaleDateString('en-IN')})` : ''}
-          </div>
-          <div className="text-lg font-extrabold mt-1 font-mono text-slate-900 dark:text-white">
-            {money(summary.openingBalance)}
-          </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">Balance before period</div>
+      <section className="glass-card rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3">
+        <div>
+          <h2 className="font-extrabold text-base">Daily totals and amount left</h2>
+          <p className="text-xs text-slate-500 mt-0.5">Money received, money paid, and closing balance for each day in the selected range.</p>
         </div>
-
-        <div className="glass-card rounded-2xl p-4 border border-emerald-500/30 bg-emerald-500/5">
-          <div className="text-[10px] uppercase font-bold tracking-wider text-emerald-700 dark:text-emerald-400">
-            Total Money IN (+)
+        {dailySummaries.length === 0 ? (
+          <p className="rounded-2xl bg-slate-50 dark:bg-slate-900/50 p-4 text-xs text-slate-500">No transactions in this date range.</p>
+        ) : (
+          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            {dailySummaries.map((day) => (
+              <article key={day.date} className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 bg-white/60 dark:bg-slate-950/30">
+                <div className="flex justify-between items-center gap-3">
+                  <h3 className="font-extrabold text-sm">{new Date(`${day.date}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</h3>
+                  <span className="text-[10px] text-slate-500">Opening {money(day.openingBalance)}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 mt-3">
+                  <div><div className="text-[9px] uppercase tracking-wide text-slate-500">Received</div><div className="font-bold text-emerald-600 text-xs mt-0.5">{money(day.totalIn)}</div></div>
+                  <div><div className="text-[9px] uppercase tracking-wide text-slate-500">Paid</div><div className="font-bold text-rose-600 text-xs mt-0.5">{money(day.totalOut)}</div></div>
+                  <div><div className="text-[9px] uppercase tracking-wide text-slate-500">Left at close</div><div className="font-extrabold text-xs mt-0.5">{money(day.closingBalance)}</div></div>
+                </div>
+                {Object.keys(day.creditedByMethod || {}).length > 0 && <p className="text-[10px] text-slate-500 mt-3">IN: {Object.entries(day.creditedByMethod).map(([method, amount]) => `${method.replaceAll('_', ' ')} ${money(amount)}`).join(' · ')}</p>}
+              </article>
+            ))}
           </div>
-          <div className="text-lg font-extrabold mt-1 font-mono text-emerald-600 dark:text-emerald-400">
-            + {money(summary.totalIn)}
-          </div>
-          <div className="text-[10px] text-slate-500 mt-0.5">Brought / Received / Cheques</div>
-        </div>
-
-        <div className="glass-card rounded-2xl p-4 border border-rose-500/30 bg-rose-500/5">
-          <div className="text-[10px] uppercase font-bold tracking-wider text-rose-700 dark:text-rose-400">
-            Total Money OUT (-)
-          </div>
-          <div className="text-lg font-extrabold mt-1 font-mono text-rose-600 dark:text-rose-400">
-            - {money(summary.totalOut)}
-          </div>
-          <div className="text-[10px] text-slate-500 mt-0.5">Paid / Given to People</div>
-        </div>
-
-        <div className="glass-card rounded-2xl p-4 border border-amber-500/40 bg-amber-500/10">
-          <div className="text-[10px] uppercase font-bold tracking-wider text-amber-700 dark:text-amber-300">
-            Closing Balance (=)
-          </div>
-          <div className="text-lg font-extrabold mt-1 font-mono text-slate-900 dark:text-white">
-            {money(summary.closingBalance)}
-          </div>
-          <div className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">
-            Opening + IN − OUT
-          </div>
-        </div>
+        )}
       </section>
 
       {/* Transaction Register + Filters */}
@@ -633,17 +579,6 @@ export default function AccountingPage() {
 
             <div className="flex flex-wrap gap-2">
               <select
-                value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value)}
-                className="app-select text-xs min-w-32"
-              >
-                <option value="ALL">All Types</option>
-                <option value="IN">Money IN Only</option>
-                <option value="OUT">Money OUT Only</option>
-                <option value="CHEQUE">Cheques Only</option>
-              </select>
-
-              <select
                 value={filterAccount}
                 onChange={(e) => setFilterAccount(e.target.value)}
                 className="app-select text-xs min-w-40"
@@ -691,7 +626,6 @@ export default function AccountingPage() {
                   <th className="p-3 sm:p-4">Person / Source / Details</th>
                   <th className="p-3 sm:p-4">Account</th>
                   <th className="p-3 sm:p-4">Mode / Cheque</th>
-                  <th className="p-3 sm:p-4">Cheque State</th>
                   <th className="p-3 sm:p-4 text-right">Money In (+)</th>
                   <th className="p-3 sm:p-4 text-right">Money Out (-)</th>
                   <th className="p-3 sm:p-4 text-right">Balance (₹)</th>
@@ -731,19 +665,8 @@ export default function AccountingPage() {
                         </div>
                       ) : null}
                     </td>
-                    <td className="p-3 sm:p-4">
-                      {entry.chequeStatus && entry.chequeStatus !== 'NOT_APPLICABLE' ? (
-                        <span className={`rounded-full px-2 py-1 text-[9px] font-extrabold ${entry.chequeStatus === 'PENDING' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300' : entry.chequeStatus === 'BOUNCED' ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}`}>
-                          {entry.chequeStatus}
-                        </span>
-                      ) : '—'}
-                    </td>
                     <td className="p-3 sm:p-4 text-right font-bold font-mono text-emerald-600 dark:text-emerald-400">
-                      {entry.direction === 'IN'
-                        ? ['PENDING', 'BOUNCED'].includes(entry.chequeStatus)
-                          ? <span className="text-amber-700 dark:text-amber-300">{money(entry.amount)} · {entry.chequeStatus}</span>
-                          : money(entry.amount)
-                        : '—'}
+                      {entry.direction === 'IN' ? money(entry.amount) : '—'}
                     </td>
                     <td className="p-3 sm:p-4 text-right font-bold font-mono text-rose-600 dark:text-rose-400">
                       {entry.direction === 'OUT' ? money(entry.amount) : '—'}
@@ -753,18 +676,6 @@ export default function AccountingPage() {
                     </td>
                     <td className="p-3 sm:p-4 text-center print:hidden">
                       <div className="flex items-center justify-center gap-1.5">
-                        {entry.direction === 'IN' && entry.paymentMode === 'CHEQUE' && entry.chequeStatus === 'PENDING' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setClearingEntry(entry);
-                              setClearAccountId(accounts.find((account) => account.accountType === 'CASH')?.id || accounts[0]?.id || '');
-                            }}
-                            className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-2 py-1.5 text-[10px] font-bold text-white whitespace-nowrap"
-                          >
-                            Cash / deposit
-                          </button>
-                        )}
                         <button
                           type="button"
                           onClick={() => openEditEntry(entry)}
@@ -1015,7 +926,6 @@ export default function AccountingPage() {
                       />
                     </label>
                   </div>
-                  {form.direction === 'IN' && <p className="text-[10px] text-amber-700 dark:text-amber-300">Received cheques stay pending and do not change your live balance until you mark them cashed or deposited.</p>}
                   </>
                 )}
               </>
@@ -1060,21 +970,6 @@ export default function AccountingPage() {
                 {saving ? 'Saving…' : editingId ? 'Update Transaction' : 'Save Transaction'}
               </button>
             </div>
-          </form>
-        </div>
-      )}
-
-      {clearingEntry && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm p-4 flex items-center justify-center">
-          <form onSubmit={clearCheque} className="glass-modal w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-            <div>
-              <div className="text-[10px] uppercase tracking-widest text-emerald-600 font-extrabold">Cheque received</div>
-              <h2 className="font-extrabold text-lg mt-1">Where did the money go?</h2>
-              <p className="text-xs text-slate-500 mt-1">{clearingEntry.checkNumber ? `Cheque #${clearingEntry.checkNumber}` : 'Cheque'} · {clearingEntry.checkOwner || clearingEntry.personName || 'Issuer not entered'} · {money(clearingEntry.amount)}</p>
-            </div>
-            <label className="block text-[11px] font-bold">Cash or bank account that received the money<select required value={clearAccountId} onChange={(event) => setClearAccountId(event.target.value)} className="app-select mt-1"><option value="">Choose account</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name} ({account.accountType})</option>)}</select></label>
-            <p className="text-[10px] text-slate-500">Choosing a cash account marks the cheque as cashed. Choosing a bank account marks it deposited and cleared. The balance updates only now.</p>
-            <div className="flex justify-end gap-2"><button type="button" onClick={() => setClearingEntry(null)} className="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-bold">Not yet</button><button disabled={saving || !clearAccountId} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white">Confirm received</button></div>
           </form>
         </div>
       )}

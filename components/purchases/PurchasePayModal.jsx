@@ -11,6 +11,8 @@ import { formatCurrency } from '@/lib/utils';
 export default function PurchasePayModal({ isOpen, onClose, purchase, farmerName = '', onSuccess }) {
   const [amount, setAmount] = useState('');
   const [paymentMode, setPaymentMode] = useState('CASH');
+  const [accounts, setAccounts] = useState([]);
+  const [accountId, setAccountId] = useState('');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [referenceNo, setReferenceNo] = useState('');
   const [notes, setNotes] = useState('');
@@ -27,6 +29,15 @@ export default function PurchasePayModal({ isOpen, onClose, purchase, farmerName
       setDate(new Date().toISOString().split('T')[0]);
       setReferenceNo('');
       setNotes('');
+      fetch('/api/accounting/accounts')
+        .then((res) => res.json())
+        .then((json) => {
+          if (json.success) {
+            setAccounts(json.data || []);
+            setAccountId((prev) => prev || json.data?.find((account) => account.accountType === 'CASH')?.id || json.data?.[0]?.id || '');
+          }
+        })
+        .catch(() => {});
     }
   }, [isOpen, purchase, dueAmount]);
 
@@ -54,6 +65,7 @@ export default function PurchasePayModal({ isOpen, onClose, purchase, farmerName
         body: JSON.stringify({
           amount: payNum,
           paymentMode,
+          accountId,
           date,
           referenceNo: referenceNo || null,
           notes: notes || null,
@@ -157,6 +169,14 @@ export default function PurchasePayModal({ isOpen, onClose, purchase, farmerName
                 />
               </div>
             </div>
+          </div>
+
+          <div>
+            <label className="app-label"><CreditCard className="w-3.5 h-3.5 text-emerald-600" /> Paying Account *</label>
+            <select required value={accountId} onChange={(e) => setAccountId(e.target.value)} className="app-select">
+              <option value="">Choose cash or bank account</option>
+              {accounts.map((account) => <option key={account.id} value={account.id}>{account.name} ({account.accountType})</option>)}
+            </select>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -1,21 +1,49 @@
 'use client';
 
-import { useState } from 'react';
-import { X, DollarSign, CreditCard, Calendar, FileText, Hash } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { X, DollarSign, CreditCard, Calendar, FileText, Hash, LoaderCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-export default function FarmerPaymentModal({ isOpen, onClose, farmerId, farmerName, onSuccess }) {
+export default function FarmerPaymentModal({ isOpen, onClose, farmerId, farmerName, initialPayment = null, onSuccess }) {
+  const [accounts, setAccounts] = useState([]);
+  const [accountsLoading, setAccountsLoading] = useState(false);
   const [formData, setFormData] = useState({
     date: new Date().toISOString().split('T')[0],
     amount: '',
     paymentType: 'PAYMENT_MADE', // PAYMENT_MADE (dene hain) or ADVANCE_GIVEN
     paymentMode: 'CASH', // CASH, BANK_TRANSFER, UPI, CHEQUE
-    accountName: 'Main Cash Account',
+    accountId: '',
     referenceNo: '',
     notes: '',
   });
 
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setAccountsLoading(true);
+    fetch('/api/accounting/accounts')
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.success) {
+          setAccounts(json.data || []);
+          setFormData((prev) => ({ ...prev, accountId: json.data?.find((account) => account.name === initialPayment?.accountName)?.id || prev.accountId || json.data?.find((account) => account.accountType === 'CASH')?.id || json.data?.[0]?.id || '' }));
+        }
+      })
+      .catch(() => toast.error('Could not load cash and bank accounts.'))
+      .finally(() => setAccountsLoading(false));
+    if (initialPayment) {
+      setFormData({
+        date: new Date(initialPayment.date).toISOString().split('T')[0],
+        amount: String(initialPayment.amount || ''),
+        paymentType: initialPayment.paymentType || 'PAYMENT_MADE',
+        paymentMode: initialPayment.paymentMode || 'CASH',
+        accountId: '',
+        referenceNo: initialPayment.referenceNo || '',
+        notes: initialPayment.notes || '',
+      });
+    }
+  }, [isOpen, initialPayment]);
 
   if (!isOpen) return null;
 
@@ -29,8 +57,9 @@ export default function FarmerPaymentModal({ isOpen, onClose, farmerId, farmerNa
     setLoading(true);
 
     try {
-      const res = await fetch('/api/payments', {
-        method: 'POST',
+      const editing = Boolean(initialPayment?.id);
+      const res = await fetch(editing ? `/api/payments/${initialPayment.id}` : '/api/payments', {
+        method: editing ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           partyId: farmerId,
@@ -38,7 +67,7 @@ export default function FarmerPaymentModal({ isOpen, onClose, farmerId, farmerNa
           amount: parseFloat(formData.amount),
           paymentType: formData.paymentType,
           paymentMode: formData.paymentMode,
-          accountName: formData.accountName,
+          accountId: formData.accountId,
           referenceNo: formData.referenceNo || null,
           notes: formData.notes || null,
         }),
@@ -49,7 +78,7 @@ export default function FarmerPaymentModal({ isOpen, onClose, farmerId, farmerNa
         throw new Error(json.error || 'Failed to process payment');
       }
 
-      toast.success(`Payment voucher of ₹${formData.amount} issued to ${farmerName}!`);
+      toast.success(editing ? 'Payment updated.' : `Payment voucher of ₹${formData.amount} issued to ${farmerName}!`);
       onSuccess();
       onClose();
 
@@ -58,7 +87,7 @@ export default function FarmerPaymentModal({ isOpen, onClose, farmerId, farmerNa
         amount: '',
         paymentType: 'PAYMENT_MADE',
         paymentMode: 'CASH',
-        accountName: 'Main Cash Account',
+        accountId: accounts.find((account) => account.accountType === 'CASH')?.id || accounts[0]?.id || '',
         referenceNo: '',
         notes: '',
       });
@@ -76,7 +105,7 @@ export default function FarmerPaymentModal({ isOpen, onClose, farmerId, farmerNa
         <div className="bg-gradient-to-r from-emerald-800 via-emerald-900 to-slate-900 text-white p-4 sm:p-5 flex items-center justify-between border-b border-emerald-700/40">
           <div>
             <h3 className="font-semibold text-base sm:text-lg flex items-center gap-2">
-              <DollarSign className="w-5 h-5 text-amber-400" /> Payment / Advance Voucher
+              <DollarSign className="w-5 h-5 text-amber-400" /> {initialPayment ? 'Edit Payment' : 'Payment / Advance Voucher'}
             </h3>
             <p className="text-xs text-emerald-200/80 font-normal mt-0.5">Farmer: <span className="font-semibold text-white">{farmerName}</span></p>
           </div>
@@ -164,14 +193,16 @@ export default function FarmerPaymentModal({ isOpen, onClose, farmerId, farmerNa
               <CreditCard className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> Paying Account *
             </label>
             <select
-              value={formData.accountName}
-              onChange={(e) => setFormData({ ...formData, accountName: e.target.value })}
+              required
+              value={formData.accountId}
+              onChange={(e) => setFormData({ ...formData, accountId: e.target.value })}
               className="app-select"
+              disabled={accountsLoading}
             >
-              <option value="Main Cash Account">Main Cash Account</option>
-              <option value="SBI Current Account">SBI Mandi Branch Current Account</option>
-              <option value="HDFC Bank Account">HDFC Main Account</option>
+              <option value="">{accountsLoading ? 'Loading accounts…' : 'Choose account'}</option>
+              {accounts.map((account) => <option key={account.id} value={account.id}>{account.name} ({account.accountType})</option>)}
             </select>
+            {!accountsLoading && accounts.length === 0 && <p className="text-[10px] text-rose-600 mt-1">Create a cash or bank account in the Accounting Ledger first.</p>}
           </div>
 
           {/* Reference / UTR Number */}
@@ -213,10 +244,10 @@ export default function FarmerPaymentModal({ isOpen, onClose, farmerId, farmerNa
             </button>
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || accountsLoading || !formData.accountId}
               className="px-5 py-2.5 text-xs font-semibold bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white rounded-2xl shadow-md transition disabled:opacity-50 flex items-center gap-2"
             >
-              {loading ? 'Processing...' : 'Issue Payment Voucher'}
+              {loading ? <span className="inline-flex items-center gap-2"><LoaderCircle className="w-3.5 h-3.5 animate-spin" /> {initialPayment ? 'Saving…' : 'Processing…'}</span> : (initialPayment ? 'Save Changes' : 'Issue Payment Voucher')}
             </button>
           </div>
         </form>

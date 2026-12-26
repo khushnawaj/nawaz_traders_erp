@@ -5,6 +5,8 @@ import { requireApiAuth } from '@/lib/auth/apiAuth';
 import { getNextVoucherNumber } from '@/server/services/sequenceService';
 import { recalculatePartyLedgerBalances } from '@/server/services/purchaseService';
 
+const ACCOUNTING_ROLES = ['OWNER', 'CO_OWNER', 'ADMIN', 'ACCOUNTANT'];
+
 const readText = (value) => String(value || '').trim() || null;
 
 async function createPartyPayment(tx, { entryId, partyId, date, amount, direction, paymentMode, accountName, referenceNo, notes }) {
@@ -39,7 +41,7 @@ async function createPartyPayment(tx, { entryId, partyId, date, amount, directio
 }
 
 export async function PATCH(request, { params }) {
-  const { errorResponse } = await requireApiAuth(request);
+  const { errorResponse } = await requireApiAuth(request, ACCOUNTING_ROLES);
   if (errorResponse) return errorResponse;
   try {
     const body = await request.json();
@@ -76,10 +78,6 @@ export async function PATCH(request, { params }) {
 
       const oldPartyId = existing.partyId;
       const paymentMode = String(body.paymentMode || 'CASH').toUpperCase();
-      const incomingCheque = body.direction === 'IN' && paymentMode === 'CHEQUE';
-      const nextChequeStatus = incomingCheque
-        ? (['PENDING', 'CLEARED', 'CASHED', 'BOUNCED'].includes(existing.chequeStatus) ? existing.chequeStatus : 'PENDING')
-        : 'NOT_APPLICABLE';
       if (existing.paymentId) {
         await tx.partyLedger.deleteMany({ where: { referenceId: existing.paymentId } });
         await tx.payment.deleteMany({ where: { id: existing.paymentId } });
@@ -89,13 +87,13 @@ export async function PATCH(request, { params }) {
         data: {
           accountId: account.id, partyId, paymentId: null, date, direction: body.direction, amount,
           category: String(body.category || 'GENERAL').trim().slice(0, 80),
-          personName: readText(body.personName), paymentMode, chequeStatus: nextChequeStatus,
+          personName: readText(body.personName), paymentMode,
           checkNumber: readText(body.checkNumber), checkOwner: readText(body.checkOwner),
           referenceNo: readText(body.referenceNo), notes: readText(body.notes),
         },
       });
       if (oldPartyId) await recalculatePartyLedgerBalances(tx, oldPartyId);
-      if (partyId && nextChequeStatus !== 'PENDING' && nextChequeStatus !== 'BOUNCED') {
+      if (partyId) {
         await createPartyPayment(tx, {
           entryId: existing.id, partyId, date, amount, direction: body.direction,
           paymentMode, accountName: account.name,
@@ -113,42 +111,8 @@ export async function PATCH(request, { params }) {
   }
 }
 
-export async function POST(request, { params }) {
-  const { errorResponse } = await requireApiAuth(request);
-  if (errorResponse) return errorResponse;
-  try {
-    const body = await request.json();
-    if (!body.accountId) return NextResponse.json({ success: false, error: 'Choose the account where the cheque money was received.' }, { status: 400 });
-    const result = await prisma.$transaction(async (tx) => {
-      const entry = await tx.accountingTransaction.findUnique({ where: { id: params.id } });
-      if (!entry) throw new Error('Transaction not found.');
-      if (entry.status !== 'POSTED' || entry.direction !== 'IN' || entry.paymentMode !== 'CHEQUE' || entry.chequeStatus !== 'PENDING') {
-        throw new Error('Only a pending received cheque can be cashed or deposited.');
-      }
-      const account = await tx.accountingAccount.findFirst({ where: { id: body.accountId, isActive: true } });
-      if (!account) throw new Error('Choose an active cash or bank account.');
-      const chequeStatus = account.accountType === 'CASH' ? 'CASHED' : 'CLEARED';
-      const updated = await tx.accountingTransaction.update({ where: { id: entry.id }, data: { accountId: account.id, chequeStatus } });
-      if (entry.partyId) {
-        await createPartyPayment(tx, {
-          entryId: entry.id, partyId: entry.partyId, date: entry.date, amount: Number(entry.amount), direction: 'IN',
-          paymentMode: 'CHEQUE', accountName: account.name,
-          referenceNo: entry.checkNumber || entry.referenceNo, notes: entry.notes || `Cheque ${chequeStatus.toLowerCase()} into ${account.name}`,
-        });
-        await recalculatePartyLedgerBalances(tx, entry.partyId);
-      }
-      return tx.accountingTransaction.findUnique({ where: { id: updated.id }, include: { account: { select: { name: true, accountType: true } }, party: { select: { name: true } }, payment: { select: { id: true } } } });
-    });
-    return NextResponse.json({ success: true, data: result });
-  } catch (error) {
-    console.error('Failed to cash or deposit cheque:', error);
-    const notFound = error.message === 'Transaction not found.';
-    return NextResponse.json({ success: false, error: error.message || 'Failed to update cheque.' }, { status: notFound ? 404 : 400 });
-  }
-}
-
 export async function DELETE(request, { params }) {
-  const { errorResponse } = await requireApiAuth(request);
+  const { errorResponse } = await requireApiAuth(request, ACCOUNTING_ROLES);
   if (errorResponse) return errorResponse;
   try {
     await prisma.$transaction(async (tx) => {

@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db/prisma';
 import Decimal from 'decimal.js';
 import { getNextVoucherNumber } from '@/server/services/sequenceService';
+import { postPaymentToAccounting } from '@/server/services/accountingService';
 import { sendSmsNotification, sendWhatsAppNotification, NOTIFICATION_TEMPLATES } from '@/lib/notifications/messagingService';
 import { createNotification } from '@/server/services/notificationService';
 
@@ -173,6 +174,22 @@ export async function createPurchase(data) {
           notes: `Advance paid for Crop Purchase ${purchaseNo}`,
         },
       });
+
+      if (data.accountId) {
+        await postPaymentToAccounting(tx, {
+          payment,
+          accountId: data.accountId,
+          partyId,
+          direction: 'OUT',
+          personName: party.name,
+          category: 'FARMER PURCHASE ADVANCE',
+          paymentMode: data.paymentMode || 'CASH',
+          checkNumber: data.paymentMode === 'CHEQUE' ? data.referenceNo : null,
+          checkOwner: data.paymentMode === 'CHEQUE' ? 'Nawaz Traders' : null,
+          referenceNo: data.referenceNo,
+          notes: `Advance payment for Crop Purchase ${purchaseNo}`,
+        });
+      }
 
       // Advance payment reduces Payable (-advancePaid)
       currentSignedBal = currentSignedBal.minus(advancePaid);
@@ -525,6 +542,21 @@ export async function settlePurchasePayment(purchaseId, data = {}) {
         status: 'POSTED',
       },
     });
+    if (data.accountId) {
+      await postPaymentToAccounting(tx, {
+        payment,
+        accountId: data.accountId,
+        partyId: purchase.partyId,
+        direction: 'OUT',
+        personName: purchase.party?.name,
+        category: 'FARMER PURCHASE PAYMENT',
+        paymentMode,
+        checkNumber: paymentMode === 'CHEQUE' ? data.referenceNo : null,
+        checkOwner: paymentMode === 'CHEQUE' ? 'Nawaz Traders' : null,
+        referenceNo: data.referenceNo,
+        notes: data.notes || `Payment for Crop Purchase ${purchase.purchaseNo}`,
+      });
+    }
 
     const latestLedger = await tx.partyLedger.findFirst({
       where: { partyId: purchase.partyId },
@@ -718,6 +750,22 @@ export async function updatePurchase(purchaseId, data) {
         },
       });
 
+      if (data.accountId) {
+        await postPaymentToAccounting(tx, {
+          payment,
+          accountId: data.accountId,
+          partyId: existing.partyId,
+          direction: 'OUT',
+          personName: existing.party?.name,
+          category: 'FARMER PURCHASE PAYMENT',
+          paymentMode: data.paymentMode || 'CASH',
+          checkNumber: data.paymentMode === 'CHEQUE' ? data.referenceNo : null,
+          checkOwner: data.paymentMode === 'CHEQUE' ? 'Nawaz Traders' : null,
+          referenceNo: data.referenceNo,
+          notes: `Payment added for Crop Purchase ${existing.purchaseNo}`,
+        });
+      }
+
       await tx.partyLedger.create({
         data: {
           partyId: existing.partyId,
@@ -748,12 +796,17 @@ export async function updatePurchase(purchaseId, data) {
         if (toReduce.lessThanOrEqualTo(0)) break;
         const pmtAmt = new Decimal(pmt.amount || 0);
         if (pmtAmt.lessThanOrEqualTo(toReduce)) {
+          await tx.accountingTransaction.updateMany({
+            where: { paymentId: pmt.id },
+            data: { status: 'CANCELLED', paymentId: null },
+          });
           await tx.partyLedger.deleteMany({ where: { referenceId: pmt.id } });
           await tx.payment.delete({ where: { id: pmt.id } });
           toReduce = toReduce.minus(pmtAmt);
         } else {
           const reducedAmt = pmtAmt.minus(toReduce).toNumber();
           await tx.payment.update({ where: { id: pmt.id }, data: { amount: reducedAmt } });
+          await tx.accountingTransaction.updateMany({ where: { paymentId: pmt.id }, data: { amount: reducedAmt } });
           await tx.partyLedger.updateMany({ where: { referenceId: pmt.id }, data: { debit: reducedAmt } });
           toReduce = new Decimal(0);
         }

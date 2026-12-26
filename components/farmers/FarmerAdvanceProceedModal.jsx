@@ -1,14 +1,31 @@
 'use client';
 
-import { useState } from 'react';
-import { Landmark, CheckCircle, XCircle, AlertCircle, RefreshCw, CreditCard, Calendar, FileText, User } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Landmark, CheckCircle, XCircle, AlertCircle, RefreshCw, CreditCard, Calendar, FileText, User, LoaderCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function FarmerAdvanceProceedModal({ request, isOpen, onClose, onSuccess }) {
   const [disbursedMode, setDisbursedMode] = useState('CASH');
-  const [accountName, setAccountName] = useState('Main Cash Account');
+  const [accounts, setAccounts] = useState([]);
+  const [accountId, setAccountId] = useState('');
+  const [accountsLoading, setAccountsLoading] = useState(false);
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setAccountsLoading(true);
+    fetch('/api/accounting/accounts')
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.success) {
+          setAccounts(json.data || []);
+          setAccountId((prev) => prev || json.data?.find((account) => account.accountType === 'CASH')?.id || json.data?.[0]?.id || '');
+        }
+      })
+      .catch(() => toast.error('Could not load cash and bank accounts.'))
+      .finally(() => setAccountsLoading(false));
+  }, [isOpen]);
 
   if (!isOpen || !request) return null;
 
@@ -28,7 +45,7 @@ export default function FarmerAdvanceProceedModal({ request, isOpen, onClose, on
           requestId: request.id,
           action, // 'APPROVE' or 'REJECT'
           disbursedMode,
-          accountName,
+          accountId,
           notes,
         }),
       });
@@ -165,15 +182,16 @@ export default function FarmerAdvanceProceedModal({ request, isOpen, onClose, on
                   Cash / Bank Account Name
                 </label>
                 <select
-                  value={accountName}
-                  onChange={(e) => setAccountName(e.target.value)}
+                  required
+                  value={accountId}
+                  onChange={(e) => setAccountId(e.target.value)}
+                  disabled={accountsLoading}
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                 >
-                  <option value="Main Cash Account">Main Cash Account (Mandi Vault)</option>
-                  <option value="HDFC Bank Main A/c">HDFC Bank Current Account</option>
-                  <option value="SBI Mandi Branch A/c">SBI Mandi Branch Account</option>
-                  <option value="ICICI Business A/c">ICICI Business Account</option>
+                  <option value="">{accountsLoading ? 'Loading accounts…' : 'Choose cash or bank account'}</option>
+                  {accounts.map((account) => <option key={account.id} value={account.id}>{account.name} ({account.accountType})</option>)}
                 </select>
+                {accounts.length === 0 && <p className="text-[10px] text-rose-600 mt-1">Create an account in Accounting Ledger first.</p>}
               </div>
 
               <div>
@@ -206,7 +224,7 @@ export default function FarmerAdvanceProceedModal({ request, isOpen, onClose, on
                 >
                   {loading ? (
                     <>
-                      <RefreshCw className="w-4 h-4 animate-spin" /> Processing...
+                      <LoaderCircle className="w-4 h-4 animate-spin" /> Processing...
                     </>
                   ) : (
                     <>

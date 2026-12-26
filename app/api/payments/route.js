@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db/prisma';
 import Decimal from 'decimal.js';
 import { requireApiAuth } from '@/lib/auth/apiAuth';
 import { getNextVoucherNumber } from '@/server/services/sequenceService';
+import { postPaymentToAccounting } from '@/server/services/accountingService';
 
 export async function POST(request) {
   try {
@@ -10,7 +11,7 @@ export async function POST(request) {
     if (errorResponse) return errorResponse;
 
     const body = await request.json();
-    const { partyId, amount, paymentType, paymentMode, accountName, referenceNo, notes, date } = body;
+    const { partyId, amount, paymentType, paymentMode, accountId, accountName, referenceNo, notes, date } = body;
 
     if (!partyId || !amount || amount <= 0) {
       return NextResponse.json(
@@ -49,7 +50,7 @@ export async function POST(request) {
         }),
         tx.party.findUnique({
           where: { id: partyId },
-          select: { id: true, partyCode: true, openingBalance: true, balanceType: true },
+          select: { id: true, partyCode: true, name: true, openingBalance: true, balanceType: true },
         }),
       ]);
 
@@ -84,6 +85,22 @@ export async function POST(request) {
           status: 'POSTED',
         },
       });
+
+      if (accountId) {
+        await postPaymentToAccounting(tx, {
+          payment,
+          accountId,
+          partyId,
+          direction: (paymentType || 'PAYMENT_MADE') === 'PAYMENT_RECEIVED' ? 'IN' : 'OUT',
+          personName: party?.name,
+          category: paymentType || 'PAYMENT_MADE',
+          paymentMode: paymentMode || 'CASH',
+          checkNumber: (paymentMode || 'CASH') === 'CHEQUE' ? referenceNo : null,
+          checkOwner: (paymentMode || 'CASH') === 'CHEQUE' ? party?.name : null,
+          referenceNo,
+          notes,
+        });
+      }
 
       return payment;
     });

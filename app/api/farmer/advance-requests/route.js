@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db/prisma';
 import { verifySessionToken } from '@/lib/auth/session';
 import { createNotification } from '@/server/services/notificationService';
 import Decimal from 'decimal.js';
+import { postPaymentToAccounting } from '@/server/services/accountingService';
 
 // GET /api/farmer/advance-requests — Fetch advance requests for farmer or management
 export async function GET(request) {
@@ -182,7 +183,7 @@ export async function PATCH(request) {
     }
 
     const body = await request.json();
-    const { requestId, action, disbursedMode, accountName, notes } = body;
+    const { requestId, action, disbursedMode, accountId, accountName, notes } = body;
 
     if (!requestId || !action) {
       return NextResponse.json(
@@ -239,6 +240,12 @@ export async function PATCH(request) {
     const advanceAmount = new Decimal(advanceReq.amount);
 
     const updatedResult = await prisma.$transaction(async (tx) => {
+      const account = accountId
+        ? await tx.accountingAccount.findFirst({ where: { id: accountId, isActive: true } })
+        : null;
+      if (accountId && !account) throw new Error('Choose an active cash or bank account.');
+      if (!account) throw new Error('Choose a cash or bank account for the advance payment.');
+
       // 1. Update Advance Request
       const req = await tx.advanceRequest.update({
         where: { id: requestId },
@@ -246,7 +253,7 @@ export async function PATCH(request) {
           status: 'APPROVED',
           approvedById: session.userId,
           disbursedMode: disbursedMode || 'CASH',
-          accountName: accountName || 'Main Cash Account',
+          accountName: account.name,
           notes: notes || null,
         },
       });
@@ -255,17 +262,31 @@ export async function PATCH(request) {
       const payCount = await tx.payment.count();
       const paymentNo = `PAY-ADV-${new Date().getFullYear()}-${(payCount + 1).toString().padStart(4, '0')}`;
 
-      await tx.payment.create({
+      const payment = await tx.payment.create({
         data: {
           paymentNo,
           partyId: advanceReq.partyId,
           paymentType: 'PAYMENT_MADE',
           paymentMode: disbursedMode || 'CASH',
           amount: advanceAmount.toNumber(),
-          accountName: accountName || 'Main Cash Account',
+          accountName: account.name,
           referenceNo: advanceReq.requestNo,
           notes: `Farmer Khet Advance Disbursed — ${advanceReq.reason}`,
         },
+      });
+
+      await postPaymentToAccounting(tx, {
+        payment,
+        accountId: account.id,
+        partyId: advanceReq.partyId,
+        direction: 'OUT',
+        personName: advanceReq.party?.name,
+        category: 'FARMER KHET ADVANCE',
+        paymentMode: disbursedMode || 'CASH',
+        checkNumber: (disbursedMode || 'CASH') === 'CHEQUE' ? advanceReq.requestNo : null,
+        checkOwner: (disbursedMode || 'CASH') === 'CHEQUE' ? 'Nawaz Traders' : null,
+        referenceNo: advanceReq.requestNo,
+        notes: `Farmer Khet Advance Disbursed — ${advanceReq.reason}${notes ? ` · ${notes}` : ''}`,
       });
 
       // 3. Fetch last party ledger entry for running balance

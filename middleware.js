@@ -43,6 +43,11 @@ export async function middleware(request) {
     return NextResponse.redirect(loginUrl);
   }
 
+  // Cashbook details are limited to owners, admins, and accounting staff.
+  if (pathname.startsWith('/accounting') && session && !['OWNER', 'CO_OWNER', 'ADMIN', 'ACCOUNTANT'].includes(session.role)) {
+    return NextResponse.redirect(new URL('/', request.url));
+  }
+
   // 2. Authenticated users: redirect away from /login & /signup
   if (isAuthPage && session) {
     if (session.role === 'FARMER') {

@@ -14,13 +14,13 @@ export async function GET(request) {
     const statsOnly = searchParams.get('statsOnly') === 'true';
 
     if (statsOnly) {
-      const stats = await getPartySummaryStats();
+      const stats = await getPartySummaryStats({ role });
       return NextResponse.json({ success: true, data: stats });
     }
 
     const [parties, stats] = await Promise.all([
       getAllParties({ search, role }),
-      getPartySummaryStats(),
+      getPartySummaryStats({ role }),
     ]);
 
     return NextResponse.json({

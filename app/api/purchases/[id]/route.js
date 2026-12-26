@@ -104,6 +104,10 @@ export async function DELETE(request, { params }) {
       });
       if (linkedPayments.length > 0) {
         const paymentIds = linkedPayments.map((p) => p.id);
+        await tx.accountingTransaction.updateMany({
+          where: { paymentId: { in: paymentIds } },
+          data: { status: 'CANCELLED', paymentId: null },
+        });
         await tx.partyLedger.deleteMany({ where: { referenceId: { in: paymentIds } } });
         await tx.payment.deleteMany({ where: { id: { in: paymentIds } } });
       }

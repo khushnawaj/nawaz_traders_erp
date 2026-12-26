@@ -6,8 +6,10 @@ import { getNextVoucherNumber } from '@/server/services/sequenceService';
 import { randomUUID } from 'crypto';
 import { recalculatePartyLedgerBalances } from '@/server/services/purchaseService';
 
+const ACCOUNTING_ROLES = ['OWNER', 'CO_OWNER', 'ADMIN', 'ACCOUNTANT'];
+
 export async function GET(request) {
-  const { errorResponse } = await requireApiAuth(request);
+  const { errorResponse } = await requireApiAuth(request, ACCOUNTING_ROLES);
   if (errorResponse) return errorResponse;
 
   try {
@@ -36,7 +38,6 @@ export async function GET(request) {
             by: ['direction'],
             where: {
               status: 'POSTED',
-              chequeStatus: { notIn: ['PENDING', 'BOUNCED'] },
               ...(accountId ? { accountId } : {}),
               date: { lt: fromDate },
             },
@@ -63,16 +64,26 @@ export async function GET(request) {
     let running = openingBalance;
     let totalIn = 0;
     let totalOut = 0;
+    const daily = new Map();
     const withBalance = rawEntries.map((entry) => {
       const amt = Number(entry.amount || 0);
-      const excludedCheque = ['PENDING', 'BOUNCED'].includes(entry.chequeStatus);
-      if (!excludedCheque && entry.direction === 'IN') {
+      const dayKey = new Date(entry.date).toISOString().slice(0, 10);
+      if (!daily.has(dayKey)) {
+        daily.set(dayKey, { date: dayKey, openingBalance: running, totalIn: 0, totalOut: 0, creditedByMethod: {}, closingBalance: running });
+      }
+      const day = daily.get(dayKey);
+      if (entry.direction === 'IN') {
         totalIn += amt;
         running += amt;
-      } else if (!excludedCheque) {
+        day.totalIn += amt;
+        const mode = entry.paymentMode || 'OTHER';
+        day.creditedByMethod[mode] = (day.creditedByMethod[mode] || 0) + amt;
+      } else {
         totalOut += amt;
         running -= amt;
+        day.totalOut += amt;
       }
+      day.closingBalance = running;
       return { ...entry, runningBalance: running };
     });
 
@@ -89,6 +100,7 @@ export async function GET(request) {
         totalOut,
         closingBalance,
       },
+      dailySummaries: [...daily.values()],
     });
   } catch (error) {
     console.error('Failed to fetch accounting transactions:', error);
@@ -97,7 +109,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { errorResponse } = await requireApiAuth(request);
+  const { errorResponse } = await requireApiAuth(request, ACCOUNTING_ROLES);
   if (errorResponse) return errorResponse;
 
   try {
@@ -141,7 +153,6 @@ export async function POST(request) {
           category: String(body.category || 'GENERAL').trim().slice(0, 80),
           personName,
           paymentMode,
-          chequeStatus: body.direction === 'IN' && paymentMode === 'CHEQUE' ? 'PENDING' : 'NOT_APPLICABLE',
           checkNumber,
           checkOwner,
           referenceNo: String(body.referenceNo || '').trim() || null,
@@ -152,7 +163,7 @@ export async function POST(request) {
 
       // A receipt or payment linked to a party also becomes a normal Khaata
       // payment, so it appears in that party's existing payment and ledger screens.
-      if (partyId && !(body.direction === 'IN' && paymentMode === 'CHEQUE')) {
+      if (partyId) {
         const party = await tx.party.findUnique({ where: { id: partyId }, select: { id: true, openingBalance: true, balanceType: true } });
         const latest = await tx.partyLedger.findFirst({ where: { partyId }, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }] });
         let signedBalance = new Decimal(0);

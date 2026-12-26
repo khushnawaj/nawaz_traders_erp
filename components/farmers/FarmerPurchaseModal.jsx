@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { X, Wheat, Calendar, Calculator, Scale, Plus, Check, Truck, CreditCard, DollarSign, Upload, FileText, Image as ImageIcon } from 'lucide-react';
+import { X, Wheat, Calendar, Calculator, Scale, Plus, Check, Truck, CreditCard, DollarSign, Upload, FileText, Image as ImageIcon, LoaderCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = null, initialData = null, onSuccess }) {
@@ -10,6 +10,7 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
   const [commodities, setCommodities] = useState([]);
   const [units, setUnits] = useState([]);
   const [godowns, setGodowns] = useState([]);
+  const [accounts, setAccounts] = useState([]);
   const [loadingData, setLoadingData] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingParchi, setUploadingParchi] = useState(false);
@@ -38,6 +39,7 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
     totalDeductions: '0',
     advancePaid: '0',
     paymentMode: 'CASH',
+    accountId: '',
     promisedDate: '',
     date: new Date().toISOString().split('T')[0],
     notes: '',
@@ -72,10 +74,11 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
   const loadInitialData = async () => {
     setLoadingData(true);
     try {
-      const [partiesRes, cmdRes, gdnRes] = await Promise.all([
+      const [partiesRes, cmdRes, gdnRes, accountsRes] = await Promise.all([
         fetch('/api/parties?role=FARMER').then((res) => res.json()),
         fetch('/api/commodities').then((res) => res.json()),
         fetch('/api/godowns').then((res) => res.json()),
+        fetch('/api/accounting/accounts').then((res) => res.json()),
       ]);
 
       if (partiesRes.success) setFarmers(partiesRes.data || []);
@@ -84,6 +87,9 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
         setUnits(cmdRes.data.units || []);
       }
       if (gdnRes.success) setGodowns(gdnRes.data || []);
+      const activeAccounts = accountsRes.success ? accountsRes.data || [] : [];
+      setAccounts(activeAccounts);
+      const defaultAccountId = activeAccounts.find((account) => account.accountType === 'CASH')?.id || activeAccounts[0]?.id || '';
 
       if (initialData?.id) {
         const item = initialData.items?.[0];
@@ -110,6 +116,7 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
           totalDeductions: String(baseDed),
           advancePaid: String(initialData.paidAmount || 0),
           paymentMode: 'CASH',
+          accountId: defaultAccountId,
           promisedDate: initialData.promisedDate ? new Date(initialData.promisedDate).toISOString().split('T')[0] : '',
           date: initialData.date ? new Date(initialData.date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
           notes: initialData.notes || '',
@@ -134,6 +141,7 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
           totalDeductions: '0',
           advancePaid: '0',
           paymentMode: 'CASH',
+          accountId: defaultAccountId,
           promisedDate: '',
           date: new Date().toISOString().split('T')[0],
           notes: '',
@@ -222,12 +230,17 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
   const netAmount = Math.max(0, grossCropValue - totalDeductions);
 
   const advance = parseFloat(formData.advancePaid) || 0;
+  const priorPaid = parseFloat(initialData?.paidAmount || 0);
   const dueAmount = Math.max(0, netAmount - advance);
 
   const selectedUnit = units.find((u) => u.id === formData.unitId)?.code || 'QTL';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (advance > priorPaid && !formData.accountId) {
+      toast.error('Choose the cash or bank account used for the advance payment.');
+      return;
+    }
 
     if (!formData.partyId) {
       toast.error('Please select a farmer!');
@@ -308,7 +321,12 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
         </div>
 
         {/* Body Content */}
-        <form onSubmit={handleSubmit} className="p-3.5 sm:p-6 space-y-3.5 sm:space-y-4 overflow-y-auto flex-1">
+        <form onSubmit={handleSubmit} className="relative p-3.5 sm:p-6 space-y-3.5 sm:space-y-4 overflow-y-auto flex-1">
+          {loadingData && (
+            <div className="sticky top-0 z-10 -mx-1 flex items-center justify-center gap-2 rounded-xl bg-emerald-50/95 dark:bg-emerald-950/90 p-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              <LoaderCircle className="h-4 w-4 animate-spin" /> Loading farmer, crop, and account details…
+            </div>
+          )}
           {/* Purchase Date & Farmer Selection Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -577,7 +595,7 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
           </div>
 
           {/* Other Charges & Deductions */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="app-label">GST / Mandi Tax (₹)</label>
               <input
@@ -656,6 +674,20 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
                 <option value="UPI">UPI / PhonePe / GPay</option>
                 <option value="CHEQUE">CHEQUE</option>
               </select>
+            </div>
+
+            <div>
+              <label className="app-label">Paying Account {advance > priorPaid ? '*' : ''}</label>
+              <select
+                required={advance > priorPaid}
+                value={formData.accountId}
+                onChange={(e) => setFormData({ ...formData, accountId: e.target.value })}
+                className="app-select"
+              >
+                <option value="">Choose cash / bank account</option>
+                {accounts.map((account) => <option key={account.id} value={account.id}>{account.name} ({account.accountType})</option>)}
+              </select>
+              {advance > priorPaid && accounts.length === 0 && <p className="text-[10px] text-rose-600 mt-1">Add an account in Accounting Ledger first.</p>}
             </div>
 
             <div>
@@ -792,12 +824,10 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
             </button>
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || loadingData}
               className="w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white font-semibold text-xs shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50 min-h-[42px]"
             >
-              {submitting
-                ? (isEditMode ? 'Updating Voucher...' : 'Saving Voucher...')
-                : (isEditMode ? 'Update Purchase Voucher' : 'Save Crop Purchase Voucher')}
+              {submitting ? <span className="inline-flex items-center gap-2"><LoaderCircle className="w-3.5 h-3.5 animate-spin" /> {isEditMode ? 'Saving changes…' : 'Saving purchase…'}</span> : loadingData ? 'Loading…' : (isEditMode ? 'Save Purchase Changes' : 'Record Crop Purchase')}
             </button>
           </div>
         </form>
