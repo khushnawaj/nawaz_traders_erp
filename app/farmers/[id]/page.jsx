@@ -51,9 +51,11 @@ export default function FarmerProfilePage() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
+  const [paymentView, setPaymentView] = useState('ALL');
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isPurchaseModalOpen, setIsPurchaseModalOpen] = useState(false);
   const [editingPurchase, setEditingPurchase] = useState(null);
+  const [openingPurchaseId, setOpeningPurchaseId] = useState(null);
   const [payingPurchase, setPayingPurchase] = useState(null);
   const [editingPayment, setEditingPayment] = useState(null);
   const [deletingRecordId, setDeletingRecordId] = useState(null);
@@ -125,6 +127,21 @@ export default function FarmerProfilePage() {
       toast.error(error.message || `Could not delete ${label}`);
     } finally {
       setDeletingRecordId(null);
+    }
+  };
+
+  const openPurchaseEditor = async (purchase) => {
+    setOpeningPurchaseId(purchase.id);
+    try {
+      const response = await fetch(`/api/purchases/${purchase.id}`);
+      const json = await response.json();
+      if (!response.ok || !json.success) throw new Error(json.error || 'Could not load purchase details.');
+      setEditingPurchase(json.data);
+      setIsPurchaseModalOpen(true);
+    } catch (error) {
+      toast.error(error.message || 'Could not load purchase details.');
+    } finally {
+      setOpeningPurchaseId(null);
     }
   };
 
@@ -207,6 +224,14 @@ export default function FarmerProfilePage() {
   // Calculate totals
   const totalProcurementValue = farmer.purchases?.reduce((acc, p) => acc + (parseFloat(p.netAmount) || 0), 0) || 0;
   const totalPaymentsGiven = farmer.payments?.reduce((acc, p) => acc + (parseFloat(p.amount) || 0), 0) || 0;
+  const advancePayments = (farmer.payments || []).filter((payment) =>
+    payment.paymentType === 'ADVANCE_GIVEN' ||
+    ['FARMER PURCHASE ADVANCE', 'FARMER KHET ADVANCE'].includes(payment.accountingEntry?.category) ||
+    payment.notes?.includes('Farmer Khet Advance Disbursed') ||
+    payment.notes?.includes('Advance paid for Crop Purchase')
+  );
+  const visiblePayments = paymentView === 'ADVANCES' ? advancePayments : farmer.payments || [];
+  const visibleAdvanceTotal = advancePayments.reduce((total, payment) => total + (Number(payment.amount) || 0), 0);
 
   return (
     <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-in fade-in duration-200">
@@ -695,13 +720,13 @@ export default function FarmerProfilePage() {
                             )}
                             <button
                               onClick={() => {
-                                setEditingPurchase(pur);
-                                setIsPurchaseModalOpen(true);
+                                openPurchaseEditor(pur);
                               }}
-                              className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/20 text-[10px] font-bold inline-flex items-center gap-1 transition"
+                              disabled={openingPurchaseId === pur.id}
+                              className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/20 text-[10px] font-bold inline-flex items-center gap-1 transition disabled:opacity-50"
                               title="Edit Purchase Voucher"
                             >
-                              <Edit className="w-3 h-3" /> Edit
+                              {openingPurchaseId === pur.id ? <LoaderCircle className="w-3 h-3 animate-spin" /> : <Edit className="w-3 h-3" />} Edit
                             </button>
                             <button
                               onClick={() => deleteRecord('purchase', pur)}
@@ -797,11 +822,21 @@ export default function FarmerProfilePage() {
       {/* TAB 4: PAYMENT VOUCHERS */}
       {activeTab === 'payments' && (
         <div className="glass-card rounded-3xl border border-slate-200/60 dark:border-slate-800/60 shadow-xl overflow-hidden">
-          <div className="p-4 border-b border-slate-200/60 dark:border-slate-800/60 bg-slate-100/80 dark:bg-slate-900/60 flex items-center justify-between">
+          <div className="p-4 border-b border-slate-200/60 dark:border-slate-800/60 bg-slate-100/80 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-3">
             <h3 className="font-semibold text-slate-900 dark:text-white text-sm">Payment Vouchers & Advances</h3>
+            <div className="flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-950">
+              <button onClick={() => setPaymentView('ALL')} className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold ${paymentView === 'ALL' ? 'bg-slate-900 text-white dark:bg-slate-700' : 'text-slate-500'}`}>All payments</button>
+              <button onClick={() => setPaymentView('ADVANCES')} className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold ${paymentView === 'ADVANCES' ? 'bg-emerald-700 text-white' : 'text-slate-500'}`}>Advances</button>
+            </div>
           </div>
-          {!farmer.payments || farmer.payments.length === 0 ? (
-            <div className="p-8 text-center text-slate-500 dark:text-slate-400 text-xs font-normal">No payment vouchers issued yet.</div>
+          {paymentView === 'ADVANCES' && advancePayments.length > 0 && (
+            <div className="flex items-center justify-between gap-3 border-b border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs dark:border-emerald-900/60 dark:bg-emerald-950/25">
+              <span className="text-emerald-800 dark:text-emerald-200">Advance transactions loaded: <strong>{advancePayments.length}</strong></span>
+              <span className="font-bold font-mono text-emerald-800 dark:text-emerald-200">{formatCurrency(visibleAdvanceTotal)}</span>
+            </div>
+          )}
+          {visiblePayments.length === 0 ? (
+            <div className="p-8 text-center text-slate-500 dark:text-slate-400 text-xs font-normal">{paymentView === 'ADVANCES' ? 'No advance payments in the loaded records.' : 'No payment vouchers issued yet.'}</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -817,15 +852,16 @@ export default function FarmerProfilePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/60 font-medium">
-                  {farmer.payments.map((pmt) => {
+                  {visiblePayments.map((pmt) => {
                     const sourceManaged = ['FARMER PURCHASE ADVANCE', 'FARMER PURCHASE PAYMENT', 'FARMER KHET ADVANCE'].includes(pmt.accountingEntry?.category) || pmt.notes?.includes('Purchase') || pmt.notes?.includes('Farmer Khet Advance Disbursed');
                     return <tr key={pmt.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
                       <td className="p-3 font-semibold text-slate-900 dark:text-white">{pmt.paymentNo}</td>
                       <td className="p-3 text-slate-600 dark:text-slate-400">{new Date(pmt.date).toLocaleDateString('en-IN')}</td>
                       <td className="p-3">
                         <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                          {pmt.paymentType}
+                          {pmt.accountingEntry?.category?.replaceAll('_', ' ') || pmt.paymentType.replaceAll('_', ' ')}
                         </span>
+                        {(pmt.referenceNo || pmt.notes) && <div className="mt-1 max-w-56 truncate text-[10px] text-slate-500" title={pmt.notes || pmt.referenceNo}>{pmt.referenceNo ? `Ref: ${pmt.referenceNo}` : pmt.notes}</div>}
                       </td>
                       <td className="p-3 text-slate-700 dark:text-slate-300">{pmt.paymentMode}</td>
                       <td className="p-3 text-slate-600 dark:text-slate-400">{pmt.accountName}</td>
