@@ -12,6 +12,7 @@ const MANAGEMENT_PAGES = [
   '/purchases',
   '/sales',
   '/investors',
+  '/accounting',
   '/expenses',
   '/reports',
 ];

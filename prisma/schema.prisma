@@ -124,6 +124,7 @@ model Party {
   purchases       Purchase[]
   sales           Sale[]
   payments        Payment[]
+  accountingEntries AccountingTransaction[]
   advanceRequests AdvanceRequest[]
   fuelExpenses    FuelExpense[]    @relation("VendorFuelExpenses")
   vehicleExpenses VehicleExpense[] @relation("VendorVehicleExpenses")
@@ -508,6 +509,7 @@ model Payment {
   notes         String?
   status        TransactionStatus @default(POSTED)
   createdAt     DateTime          @default(now())
+  accountingEntry AccountingTransaction?
 
   @@map("payments")
 }
@@ -819,5 +821,49 @@ model ApprovalRequest {
   @@index([status])
   @@index([requestedBy])
   @@map("approval_requests")
+}
+
+// 31. GENERAL CASH AND BANK ACCOUNTS (independent daily cashbook)
+model AccountingAccount {
+  id             String                  @id @default(uuid())
+  name           String                  @unique
+  accountType    String                  // CASH or BANK
+  openingBalance Decimal                 @default(0.00) @db.Decimal(15, 2)
+  openingDate    DateTime                @default(now())
+  isActive       Boolean                 @default(true)
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+  entries        AccountingTransaction[]
+
+  @@map("accounting_accounts")
+}
+
+// Separate from party Khaata: a standalone cash/bank movement register.
+model AccountingTransaction {
+  id            String            @id @default(uuid())
+  date          DateTime          @default(now())
+  accountId     String
+  account       AccountingAccount @relation(fields: [accountId], references: [id])
+  partyId       String?
+  party         Party?            @relation(fields: [partyId], references: [id])
+  paymentId     String?           @unique
+  payment       Payment?          @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  direction     String            // IN or OUT
+  amount        Decimal           @db.Decimal(15, 2)
+  category      String            @default("GENERAL")
+  personName    String?           // Who paid or received the money
+  paymentMode   String            @default("CASH")
+  checkNumber   String?
+  checkOwner    String?           // Whose cheque was used/received
+  referenceNo   String?
+  notes         String?
+  transferGroupId String?
+  chequeStatus  String            @default("NOT_APPLICABLE") // PENDING, CLEARED, CASHED, BOUNCED, NOT_APPLICABLE
+  status        TransactionStatus @default(POSTED)
+  createdAt     DateTime          @default(now())
+
+  @@index([accountId, date])
+  @@index([date])
+  @@map("accounting_transactions")
 }
 

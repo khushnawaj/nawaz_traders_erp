@@ -30,6 +30,7 @@ import {
   Building2,
   Package,
   BookOpen,
+  ReceiptText,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import toast from 'react-hot-toast';
@@ -53,6 +54,7 @@ const CATEGORIZED_NAV = [
       { href: '/parties', label: 'Parties & Rice Mills', icon: Users },
       { href: '/sales', label: 'Sales & Invoices', icon: TrendingUp },
       { href: '/investors', label: 'Capital & Investors', icon: Landmark },
+      { href: '/accounting', label: 'Accounting Ledger', icon: ReceiptText },
       { href: '/reports/profit-loss', label: 'Profit & Loss Statement', icon: PieChart },
     ],
   },
@@ -242,7 +244,7 @@ export default function Navbar() {
                 {CATEGORIZED_NAV.map((cat) => {
                   const filteredItems = cat.items.filter((item) => {
                     if (['OWNER', 'CO_OWNER', 'ADMIN'].includes(role)) return true;
-                    if (role === 'ACCOUNTANT') return ['/parties', '/sales', '/investors', '/reports/profit-loss', '/purchases', '/employees'].includes(item.href);
+                    if (role === 'ACCOUNTANT') return ['/parties', '/sales', '/investors', '/reports/profit-loss', '/purchases', '/employees', '/accounting'].includes(item.href);
                     if (role === 'MANAGER') return ['/godowns', '/vehicles', '/employees', '/purchases', '/farmers'].includes(item.href);
                     if (role === 'OPERATOR') return ['/farmers', '/purchases', '/parties', '/sales'].includes(item.href);
                     return true;
