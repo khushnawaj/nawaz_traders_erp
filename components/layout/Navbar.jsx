@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { 
@@ -359,8 +360,13 @@ export default function Navbar() {
                 </button>
 
                 {/* Profile Modal — Sits in fixed overlay so moving mouse over Store/Category Nav NEVER auto-closes it */}
-                {profileModalOpen && (
-                  <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in zoom-in-95 duration-150">
+                {profileModalOpen && typeof document !== 'undefined' && createPortal(
+                  <div
+                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md animate-in fade-in zoom-in-95 duration-150"
+                    onMouseDown={(event) => {
+                      if (event.target === event.currentTarget) setProfileModalOpen(false);
+                    }}
+                  >
                     <div className="glass-modal rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200/80 dark:border-slate-800 space-y-5 text-slate-900 dark:text-white">
                       {/* Modal Header */}
                       <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800/80 pb-4">
@@ -478,7 +484,8 @@ export default function Navbar() {
                         </button>
                       </div>
                     </div>
-                  </div>
+                  </div>,
+                  document.body
                 )}
               </div>
             ) : (

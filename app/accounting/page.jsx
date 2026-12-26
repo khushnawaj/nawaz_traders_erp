@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Banknote,
-  BookOpen,
-  Calendar,
   Edit2,
   Download,
   Plus,
@@ -343,49 +341,23 @@ export default function AccountingPage() {
   return (
     <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Header */}
-      <header className="glass-card p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl flex flex-col lg:flex-row justify-between gap-4 lg:items-center print:hidden">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400 font-extrabold">
-            Daily Cashbook &amp; Bank Balancing (Rojmel)
-          </p>
-          <h1 className="mt-1 text-2xl font-extrabold flex items-center gap-2">
-            <BookOpen className="w-6 h-6 text-emerald-600" /> Daily Accounting Ledger
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Track where money came from (Bank / Cheque / Whose Cheque), whom you paid, and daily Opening → Closing balance.
-          </p>
-          <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-2">
-            Example: receive a customer cheque into Bank → transfer Bank to Cash when withdrawn → record Money OUT to the next person.
-          </p>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Cashbook</h1>
+          <p className="mt-0.5 text-xs text-slate-500">Cash and bank balance, receipts, and payments</p>
         </div>
-
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => setShowAccount(true)}
-            className="rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-2.5 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-          >
-            + Add Account
+        <div className="flex items-center gap-2">
+          <button onClick={() => setShowAccount(true)} className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
+            Accounts
           </button>
-          <button
-            onClick={() => openNewEntry('IN')}
-            disabled={!accounts.length}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 px-3.5 py-2.5 text-xs font-bold text-white shadow-sm transition"
-          >
-            + New Transaction
+          <button onClick={exportCsv} className="rounded-xl border border-slate-300 p-2 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800" title="Export CSV" aria-label="Export CSV">
+            <Download className="h-4 w-4" />
           </button>
-          <button
-            onClick={exportCsv}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-2.5 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-            title="Export the filtered register to CSV"
-          >
-            <Download className="w-4 h-4" /> Export CSV
+          <button onClick={() => window.print()} className="rounded-xl border border-slate-300 p-2 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800" title="Print" aria-label="Print cashbook">
+            <Printer className="h-4 w-4" />
           </button>
-          <button
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white px-3.5 py-2.5 text-xs font-bold transition"
-            title="Print Daily Cashbook"
-          >
-            <Printer className="w-4 h-4 text-amber-400" /> Print
+          <button onClick={() => openNewEntry('IN')} disabled={!accounts.length} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-600 disabled:opacity-50">
+            <Plus className="h-4 w-4" /> Add transaction
           </button>
         </div>
       </header>
@@ -426,23 +398,23 @@ export default function AccountingPage() {
       )}
 
       {/* Live Cash & Bank Account Cards */}
-      <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
         <button
           type="button"
           onClick={() => setFilterAccount('ALL')}
-          className={`text-left glass-card rounded-2xl p-4 border transition ${
+          className={`text-left rounded-2xl p-3 border bg-white/80 dark:bg-slate-900/70 transition ${
             filterAccount === 'ALL'
               ? 'border-emerald-500 ring-2 ring-emerald-500/20'
               : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
           }`}
         >
-          <div className="text-[10px] uppercase font-bold tracking-wider text-slate-500">
-            Total Cash &amp; Bank (Live)
+          <div className="text-[10px] font-semibold text-slate-500">
+            Total balance
           </div>
-          <div className="text-xl font-extrabold mt-2 font-mono text-slate-900 dark:text-white">
+          <div className="text-lg font-bold mt-1 font-mono text-slate-900 dark:text-white">
             {money(totalBalance)}
           </div>
-          <div className="text-[11px] text-slate-500 mt-1">Across {accounts.length} active account(s)</div>
+          <div className="text-[10px] text-slate-500 mt-0.5">{accounts.length} active account(s)</div>
         </button>
 
         {accounts.map((account) => (
@@ -450,15 +422,15 @@ export default function AccountingPage() {
             type="button"
             key={account.id}
             onClick={() => setFilterAccount(filterAccount === account.id ? 'ALL' : account.id)}
-            className={`text-left glass-card rounded-2xl p-4 border transition ${
+            className={`text-left rounded-2xl p-3 border bg-white/80 dark:bg-slate-900/70 transition ${
               filterAccount === account.id
                 ? 'border-emerald-500 ring-2 ring-emerald-500/20'
                 : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
             }`}
           >
             <div className="flex justify-between items-start">
-              <div className="text-[10px] uppercase font-bold tracking-wider text-slate-500">
-                {account.accountType === 'BANK' ? 'Bank' : 'Cash'} Balance
+              <div className="truncate text-[10px] font-semibold text-slate-500">
+                {account.name}
               </div>
               {account.accountType === 'BANK' ? (
                 <Banknote className="w-4 h-4 text-blue-500" />
@@ -466,19 +438,20 @@ export default function AccountingPage() {
                 <Wallet className="w-4 h-4 text-emerald-500" />
               )}
             </div>
-            <div className="text-xl font-extrabold mt-2 font-mono text-slate-900 dark:text-white">
+            <div className="mt-1 text-lg font-bold font-mono text-slate-900 dark:text-white">
               {money(account.balance)}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1 truncate">{account.name}</div>
+            <div className="text-[10px] text-slate-500 mt-0.5">{account.accountType === 'BANK' ? 'Bank' : 'Cash'}</div>
           </button>
         ))}
       </section>
 
-      <section className="glass-card rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3">
-        <div>
-          <h2 className="font-extrabold text-base">Daily totals and amount left</h2>
-          <p className="text-xs text-slate-500 mt-0.5">Money received, money paid, and closing balance for each day in the selected range.</p>
-        </div>
+      <details className="group rounded-2xl border border-slate-200 bg-white/70 dark:border-slate-800 dark:bg-slate-900/50">
+        <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-200">
+          <span>Daily totals</span>
+          <span className="text-xs font-normal text-slate-500">{dailySummaries.length} day(s) · Show</span>
+        </summary>
+        <div className="space-y-3 border-t border-slate-200 p-4 dark:border-slate-800">
         {dailySummaries.length === 0 ? (
           <p className="rounded-2xl bg-slate-50 dark:bg-slate-900/50 p-4 text-xs text-slate-500">No transactions in this date range.</p>
         ) : (
@@ -499,7 +472,8 @@ export default function AccountingPage() {
             ))}
           </div>
         )}
-      </section>
+        </div>
+      </details>
 
       {/* Transaction Register + Filters */}
       <section className="glass-card rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden">
@@ -515,52 +489,21 @@ export default function AccountingPage() {
               </p>
             </div>
 
-            {/* Date Presets + Custom Date Pickers */}
             <div className="flex flex-wrap items-center gap-2 print:hidden">
-              <div className="flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] font-bold">
-                {[
-                  ['TODAY', 'Today'],
-                  ['YESTERDAY', 'Yesterday'],
-                  ['MONTH', 'This Month'],
-                  ['ALL', 'All Dates'],
-                ].map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => applyDatePreset(key)}
-                    className={`px-2.5 py-1 rounded-lg transition ${
-                      datePreset === key
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-1.5 text-xs">
-                <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                <input
-                  type="date"
-                  value={fromDate}
-                  onChange={(e) => {
-                    setDatePreset('CUSTOM');
-                    setFromDate(e.target.value);
-                  }}
-                  className="app-input py-1.5 px-2.5 text-xs w-auto"
-                />
-                <span className="text-slate-400">to</span>
-                <input
-                  type="date"
-                  value={toDate}
-                  onChange={(e) => {
-                    setDatePreset('CUSTOM');
-                    setToDate(e.target.value);
-                  }}
-                  className="app-input py-1.5 px-2.5 text-xs w-auto"
-                />
-              </div>
+              <select value={datePreset} onChange={(event) => applyDatePreset(event.target.value)} className="app-select w-auto min-w-32 text-xs">
+                <option value="TODAY">Today</option>
+                <option value="YESTERDAY">Yesterday</option>
+                <option value="MONTH">This month</option>
+                <option value="ALL">All dates</option>
+                <option value="CUSTOM">Custom range</option>
+              </select>
+              {datePreset === 'CUSTOM' && (
+                <div className="flex items-center gap-1.5">
+                  <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} aria-label="From date" className="app-input w-auto px-2.5 py-1.5 text-xs" />
+                  <span className="text-xs text-slate-400">to</span>
+                  <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} aria-label="To date" className="app-input w-auto px-2.5 py-1.5 text-xs" />
+                </div>
+              )}
             </div>
           </div>
 
@@ -619,13 +562,12 @@ export default function AccountingPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left min-w-[860px]">
+            <table className="w-full min-w-[720px] text-left">
               <thead className="text-[10px] uppercase tracking-wider text-slate-500 bg-slate-50/70 dark:bg-slate-900/60">
                 <tr>
                   <th className="p-3 sm:p-4">Date</th>
                   <th className="p-3 sm:p-4">Person / Source / Details</th>
-                  <th className="p-3 sm:p-4">Account</th>
-                  <th className="p-3 sm:p-4">Mode / Cheque</th>
+                  <th className="p-3 sm:p-4">Account / Method</th>
                   <th className="p-3 sm:p-4 text-right">Money In (+)</th>
                   <th className="p-3 sm:p-4 text-right">Money Out (-)</th>
                   <th className="p-3 sm:p-4 text-right">Balance (₹)</th>
@@ -655,15 +597,11 @@ export default function AccountingPage() {
                         </div>
                       )}
                     </td>
-                    <td className="p-3 sm:p-4 font-medium">{entry.account?.name}</td>
                     <td className="p-3 sm:p-4">
-                      <span className="font-semibold">{entry.paymentMode}</span>
-                      {entry.checkNumber ? ` · #${entry.checkNumber}` : ''}
-                      {entry.referenceNo ? (
-                        <div className="text-[10px] text-slate-500 mt-0.5">
-                          Ref: {entry.referenceNo}
-                        </div>
-                      ) : null}
+                      <div className="font-medium">{entry.account?.name}</div>
+                      <div className="mt-0.5 text-[10px] text-slate-500">
+                        {entry.paymentMode}{entry.checkNumber ? ` · #${entry.checkNumber}` : ''}{entry.referenceNo ? ` · Ref ${entry.referenceNo}` : ''}
+                      </div>
                     </td>
                     <td className="p-3 sm:p-4 text-right font-bold font-mono text-emerald-600 dark:text-emerald-400">
                       {entry.direction === 'IN' ? money(entry.amount) : '—'}
