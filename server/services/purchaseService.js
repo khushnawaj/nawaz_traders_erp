@@ -817,5 +817,5 @@ export async function updatePurchase(purchaseId, data) {
     await recalculatePartyLedgerBalances(tx, existing.partyId);
 
     return updatedPurchase;
-  });
+  }, { maxWait: 10000, timeout: 30000 });
 }
