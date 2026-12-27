@@ -332,10 +332,10 @@ export default function FarmerProfilePage() {
             <div className="relative group cursor-pointer" onClick={() => setIsAvatarModalOpen(true)}>
               <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl overflow-hidden border-2 border-amber-500/40 shadow-xl bg-slate-100 dark:bg-slate-900 flex items-center justify-center group-hover:opacity-90 transition">
                 {farmer.avatarUrl ? (
-                  <img src={farmer.avatarUrl} alt={farmer.name} className="w-full h-full object-cover" />
+                  <img src={farmer.avatarUrl} alt={farmer.name} className="w-full h-full object-cover object-center" />
                 ) : (
                   <div className="w-full h-full bg-gradient-to-tr from-amber-500 via-amber-400 to-emerald-500 flex items-center justify-center text-white">
-                    <Wheat className="w-10 h-10" aria-label="Farmer profile" />
+                    <User className="w-10 h-10" aria-label="Farmer profile" />
                   </div>
                 )}
               </div>

@@ -71,6 +71,24 @@
   }
 }
 
+@layer base {
+  button {
+    @apply min-h-9 rounded-xl font-semibold transition-colors duration-150;
+  }
+
+  button:not(:disabled) {
+    @apply cursor-pointer;
+  }
+
+  button:disabled {
+    @apply cursor-not-allowed;
+  }
+
+  button:focus-visible {
+    @apply outline-none ring-2 ring-emerald-500/70 ring-offset-2 ring-offset-white dark:ring-offset-slate-950;
+  }
+}
+
 /* Typography Utilities */
 .font-sans {
   font-family: var(--font-sans);
@@ -298,6 +316,14 @@
 
   .store-pos-badge {
     @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10px] font-extrabold uppercase tracking-wider font-mono;
+  }
+}
+
+@media (max-width: 639px) {
+  .app-input,
+  .app-select,
+  .app-textarea {
+    font-size: 16px;
   }
 }
 

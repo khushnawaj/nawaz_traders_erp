@@ -1442,8 +1442,8 @@ export default function KiranaStoreERPPage() {
                   </div>
 
                   {/* Cart Table */}
-                  <div className="border border-slate-200/80 dark:border-slate-800/80 rounded-2xl overflow-hidden max-h-60 overflow-y-auto shadow-inner">
-                    <table className="w-full text-left text-xs">
+                  <div className="border border-slate-200/80 dark:border-slate-800/80 rounded-2xl overflow-x-auto max-h-60 overflow-y-auto shadow-inner">
+                    <table className="w-full min-w-[520px] text-left text-xs">
                       <thead className="bg-slate-100/80 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300 text-[10px] font-extrabold uppercase tracking-wider border-b border-slate-200/80 dark:border-slate-800/80">
                         <tr>
                           <th className="p-2 sm:p-2.5">Item</th>
@@ -3489,8 +3489,8 @@ export default function KiranaStoreERPPage() {
             </div>
 
             {/* Table */}
-            <div className="border border-slate-300 rounded-xl overflow-hidden max-h-80 overflow-y-auto">
-              <table className="w-full text-left text-[11px]">
+            <div className="border border-slate-300 rounded-xl overflow-x-auto max-h-80 overflow-y-auto">
+              <table className="w-full min-w-[640px] text-left text-[11px]">
                 <thead className="bg-slate-100 font-bold border-b border-slate-300">
                   <tr>
                     <th className="p-2">Date</th>
