@@ -4,27 +4,14 @@ import { useState, useEffect } from 'react';
 import { X, User, Phone, MapPin, Landmark, Wheat, Check, Banknote, Upload, CreditCard, FileText, Image as ImageIcon, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 
+const emptyFarmerForm = () => ({
+  name: '', phone: '', alternatePhone: '', address: '', city: '', state: 'Uttar Pradesh',
+  roles: ['FARMER'], openingBalance: 0, balanceType: 'PAYABLE', notes: '', avatarUrl: '',
+  aadhaarNo: '', aadhaarDocUrl: '', bankName: '', accountNo: '', ifscCode: '', bankDocUrl: '', khatauniDocUrl: '',
+});
+
 export default function FarmerFormModal({ isOpen, onClose, onSuccess, initialData = null }) {
-  const [formData, setFormData] = useState({
-    name: '',
-    phone: '',
-    alternatePhone: '',
-    address: '', // Village
-    city: '', // Tehsil / City
-    state: 'Uttar Pradesh',
-    roles: ['FARMER'],
-    openingBalance: 0,
-    balanceType: 'PAYABLE',
-    notes: '',
-    avatarUrl: '',
-    aadhaarNo: '',
-    aadhaarDocUrl: '',
-    bankName: '',
-    accountNo: '',
-    ifscCode: '',
-    bankDocUrl: '',
-    khatauniDocUrl: '',
-  });
+  const [formData, setFormData] = useState(emptyFarmerForm);
 
   const [uploadingField, setUploadingField] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -51,6 +38,8 @@ export default function FarmerFormModal({ isOpen, onClose, onSuccess, initialDat
         bankDocUrl: initialData.bankDocUrl || '',
         khatauniDocUrl: initialData.khatauniDocUrl || '',
       });
+    } else {
+      setFormData(emptyFarmerForm());
     }
   }, [initialData, isOpen]);
 
@@ -126,7 +115,7 @@ export default function FarmerFormModal({ isOpen, onClose, onSuccess, initialDat
         <div className="bg-gradient-to-r from-emerald-900 via-emerald-800 to-slate-900 text-white p-4 sm:p-5 flex items-center justify-between border-b border-emerald-700/40">
           <div>
             <h3 className="font-semibold text-base sm:text-lg flex items-center gap-2">
-              <Wheat className="w-5 h-5 text-amber-400" /> New Farmer KYC & Profile
+              <Wheat className="w-5 h-5 text-amber-400" /> {initialData ? 'Edit Farmer Details' : 'New Farmer KYC & Profile'}
             </h3>
             <p className="text-xs text-emerald-200/80 font-normal mt-0.5">Registration, Bank Details, Aadhaar & Khatauni Land Record Upload</p>
           </div>

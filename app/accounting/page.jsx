@@ -65,6 +65,9 @@ export default function AccountingPage() {
   const [editingId, setEditingId] = useState(null);
   const [editingTransferPair, setEditingTransferPair] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
+  const [showAccountsManager, setShowAccountsManager] = useState(false);
+  const [accountEditingId, setAccountEditingId] = useState(null);
+  const [deletingAccountId, setDeletingAccountId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(() => blankEntry('OUT'));
   const [accountForm, setAccountForm] = useState({ name: '', accountType: 'CASH', openingBalance: '0' });
@@ -282,21 +285,57 @@ export default function AccountingPage() {
     event.preventDefault();
     setSaving(true);
     try {
-      const res = await fetch('/api/accounting/accounts', {
-        method: 'POST',
+      const editing = Boolean(accountEditingId);
+      const res = await fetch(editing ? `/api/accounting/accounts/${accountEditingId}` : '/api/accounting/accounts', {
+        method: editing ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(accountForm),
       });
       const json = await res.json();
       if (!json.success) throw new Error(json.error || 'Could not add account');
-      toast.success('Account added');
+      toast.success(editing ? 'Account updated' : 'Account added');
       setAccountForm({ name: '', accountType: 'CASH', openingBalance: '0' });
+      setAccountEditingId(null);
       setShowAccount(false);
       await load();
     } catch (err) {
       toast.error(err.message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openAddAccount = () => {
+    setAccountEditingId(null);
+    setAccountForm({ name: '', accountType: 'CASH', openingBalance: '0' });
+    setShowAccountsManager(false);
+    setShowAccount(true);
+  };
+
+  const openEditAccount = (account) => {
+    setAccountEditingId(account.id);
+    setAccountForm({ name: account.name, accountType: account.accountType, openingBalance: String(account.openingBalance ?? 0) });
+    setShowAccountsManager(false);
+    setShowAccount(true);
+  };
+
+  const deleteAccount = async (account) => {
+    const hasHistory = (account.entries?.length || 0) > 0;
+    if (!window.confirm(hasHistory
+      ? `Archive ${account.name}? Its past transactions will remain in the ledger.`
+      : `Delete unused account ${account.name}?`)) return;
+    setDeletingAccountId(account.id);
+    try {
+      const res = await fetch(`/api/accounting/accounts/${account.id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'Could not delete account.');
+      toast.success(json.message);
+      if (filterAccount === account.id) setFilterAccount('ALL');
+      await load();
+    } catch (err) {
+      toast.error(err.message || 'Could not delete account.');
+    } finally {
+      setDeletingAccountId(null);
     }
   };
 
@@ -347,7 +386,7 @@ export default function AccountingPage() {
           <p className="mt-0.5 text-xs text-slate-500">Cash and bank balance, receipts, and payments</p>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => setShowAccount(true)} className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
+          <button onClick={() => setShowAccountsManager(true)} className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
             Accounts
           </button>
           <button onClick={exportCsv} className="rounded-xl border border-slate-300 p-2 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800" title="Export CSV" aria-label="Export CSV">
@@ -388,7 +427,7 @@ export default function AccountingPage() {
               {saving ? 'Creating...' : 'Create Main Cash & Bank Accounts'}
             </button>
             <button
-              onClick={() => setShowAccount(true)}
+              onClick={openAddAccount}
               className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold"
             >
               Custom Account
@@ -912,7 +951,46 @@ export default function AccountingPage() {
         </div>
       )}
 
-      {/* Add Account Modal */}
+      {showAccountsManager && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div className="glass-modal max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold">Cash & bank accounts</h2>
+                <p className="mt-0.5 text-xs text-slate-500">Update account details or remove an account.</p>
+              </div>
+              <button type="button" onClick={() => setShowAccountsManager(false)} className="rounded-lg p-2 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close accounts">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="divide-y divide-slate-200 dark:divide-slate-800">
+              {accounts.map((account) => (
+                <div key={account.id} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold">{account.name}</div>
+                    <div className="text-[11px] text-slate-500">{account.accountType === 'BANK' ? 'Bank' : 'Cash'} · Balance {money(account.balance)}</div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button type="button" onClick={() => openEditAccount(account)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">
+                      <Edit2 className="h-3 w-3" /> Edit
+                    </button>
+                    <button type="button" onClick={() => deleteAccount(account)} disabled={deletingAccountId === account.id} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/40">
+                      {deletingAccountId === account.id ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
+                      {account.entries?.length ? 'Archive' : 'Delete'}
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {accounts.length === 0 && <p className="py-5 text-center text-xs text-slate-500">No active accounts.</p>}
+            </div>
+            <button type="button" onClick={openAddAccount} className="mt-3 w-full rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-600">
+              <Plus className="mr-1 inline h-3.5 w-3.5" /> Add account
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Add / Edit Account Modal */}
       {showAccount && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm p-4 flex items-center justify-center">
           <form
@@ -920,10 +998,13 @@ export default function AccountingPage() {
             className="glass-modal w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4"
           >
             <div className="flex justify-between items-center">
-              <h2 className="font-extrabold text-lg">Add Cash or Bank Account</h2>
+              <h2 className="font-extrabold text-lg">{accountEditingId ? 'Edit Cash or Bank Account' : 'Add Cash or Bank Account'}</h2>
               <button
                 type="button"
-                onClick={() => setShowAccount(false)}
+                onClick={() => {
+                  setShowAccount(false);
+                  setAccountEditingId(null);
+                }}
                 className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 <X className="w-5 h-5" />
@@ -946,6 +1027,7 @@ export default function AccountingPage() {
                   value={accountForm.accountType}
                   onChange={(e) => setAccountForm({ ...accountForm, accountType: e.target.value })}
                   className="app-select mt-1"
+                  disabled={Boolean(accountEditingId && accounts.find((account) => account.id === accountEditingId)?.entries?.length)}
                 >
                   <option value="CASH">Cash</option>
                   <option value="BANK">Bank</option>
@@ -970,7 +1052,10 @@ export default function AccountingPage() {
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setShowAccount(false)}
+                onClick={() => {
+                  setShowAccount(false);
+                  setAccountEditingId(null);
+                }}
                 className="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-bold"
               >
                 Cancel
@@ -979,7 +1064,7 @@ export default function AccountingPage() {
                 disabled={saving}
                 className="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-bold text-white"
               >
-                Save Account
+                {accountEditingId ? 'Save Changes' : 'Save Account'}
               </button>
             </div>
           </form>
