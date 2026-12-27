@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { X, Wheat, Calendar, Calculator, Scale, Plus, Check, Truck, CreditCard, DollarSign, Upload, FileText, Image as ImageIcon, LoaderCircle } from 'lucide-react';
+import { X, Wheat, Calendar, Calculator, Scale, Plus, Check, Truck, CreditCard, DollarSign, Upload, FileText, Image as ImageIcon, LoaderCircle, Search, UserPlus } from 'lucide-react';
 import toast from 'react-hot-toast';
+import FarmerFormModal from '@/components/farmers/FarmerFormModal';
 
 export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = null, initialData = null, onSuccess }) {
   const isEditMode = Boolean(initialData?.id);
@@ -14,6 +15,8 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
   const [loadingData, setLoadingData] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingParchi, setUploadingParchi] = useState(false);
+  const [farmerSearch, setFarmerSearch] = useState('');
+  const [showAddFarmerForm, setShowAddFarmerForm] = useState(false);
 
   // New Crop Form Inline Modal State
   const [showAddCropForm, setShowAddCropForm] = useState(false);
@@ -234,6 +237,13 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
   const dueAmount = Math.max(0, netAmount - advance);
 
   const selectedUnit = units.find((u) => u.id === formData.unitId)?.code || 'QTL';
+  const filteredFarmers = farmers.filter((farmer) => {
+    const query = farmerSearch.trim().toLowerCase();
+    return !query || [farmer.name, farmer.partyCode, farmer.phone].some((value) => String(value || '').toLowerCase().includes(query));
+  });
+  const displayedFarmers = filteredFarmers.some((farmer) => farmer.id === formData.partyId)
+    ? filteredFarmers
+    : [...farmers.filter((farmer) => farmer.id === formData.partyId), ...filteredFarmers];
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -300,6 +310,7 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
   };
 
   return (
+    <>
     <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
       <div className="glass-modal rounded-2xl sm:rounded-3xl max-w-2xl w-full shadow-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 animate-in fade-in zoom-in duration-200 text-slate-900 dark:text-white my-auto max-h-[94vh] flex flex-col">
         {/* Header */}
@@ -343,19 +354,47 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
             </div>
 
             <div>
-              <label className="app-label">Select Farmer *</label>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <label className="app-label mb-0">Select Farmer *</label>
+                {!defaultFarmer && !isEditMode && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAddFarmerForm(true)}
+                    className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-emerald-600/25 bg-emerald-600/10 px-2.5 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-600/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-emerald-300"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" /> Add Farmer
+                  </button>
+                )}
+              </div>
+              {!defaultFarmer && !isEditMode && (
+                <div className="relative mb-2">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="search"
+                    value={farmerSearch}
+                    onChange={(e) => setFarmerSearch(e.target.value)}
+                    placeholder="Search name, code, or mobile number"
+                    aria-label="Search farmers"
+                    className="app-input pl-9"
+                  />
+                </div>
+              )}
               <select
                 value={formData.partyId}
                 onChange={(e) => setFormData({ ...formData, partyId: e.target.value })}
                 disabled={Boolean(defaultFarmer) || isEditMode}
                 className="app-select disabled:opacity-70"
               >
-                {farmers.map((f) => (
+                {!formData.partyId && <option value="">Select a farmer</option>}
+                {displayedFarmers.map((f) => (
                   <option key={f.id} value={f.id} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
                     {f.name} ({f.partyCode}) {f.phone ? `— ${f.phone}` : ''}
                   </option>
                 ))}
               </select>
+              {!defaultFarmer && !isEditMode && farmerSearch && filteredFarmers.length === 0 && (
+                <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">No farmer matches. Add a new farmer to continue.</p>
+              )}
             </div>
           </div>
 
@@ -814,7 +853,7 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
           </div>
 
           {/* Footer Submit Buttons */}
-          <div className="pt-3 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-3 border-t border-slate-200 dark:border-slate-800">
+          <div className="sticky bottom-0 z-10 -mx-3.5 sm:-mx-6 -mb-3.5 sm:-mb-6 mt-1 flex flex-col-reverse gap-2 border-t border-slate-200 bg-white/95 px-3.5 pb-3.5 pt-3 backdrop-blur sm:mx-0 sm:mb-0 sm:flex-row sm:items-center sm:justify-end sm:gap-3 sm:bg-white/95 sm:px-6 sm:pb-5 dark:border-slate-800 dark:bg-slate-950/95">
             <button
               type="button"
               onClick={onClose}
@@ -833,5 +872,20 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
         </form>
       </div>
     </div>
+    <FarmerFormModal
+        isOpen={showAddFarmerForm}
+        onClose={() => setShowAddFarmerForm(false)}
+        onSuccess={(farmer) => {
+          if (farmer?.id) {
+            setFarmers((current) => [farmer, ...current.filter((item) => item.id !== farmer.id)]);
+            setFormData((current) => ({ ...current, partyId: farmer.id }));
+            setFarmerSearch('');
+          } else {
+            loadInitialData();
+          }
+          setShowAddFarmerForm(false);
+        }}
+      />
+    </>
   );
 }

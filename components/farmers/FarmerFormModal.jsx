@@ -99,7 +99,7 @@ export default function FarmerFormModal({ isOpen, onClose, onSuccess, initialDat
           ? `Farmer "${json.data?.name || formData.name}" updated!`
           : `Farmer "${json.data?.name || formData.name}" registered!`
       );
-      onSuccess();
+      onSuccess(json.data);
       onClose();
     } catch (err) {
       toast.error(err.message);
