@@ -858,6 +858,7 @@ model AccountingTransaction {
   referenceNo   String?
   notes         String?
   transferGroupId String?
+  chequeStatus  String            @default("NOT_APPLICABLE") // PENDING, CLEARED, CASHED, BOUNCED, NOT_APPLICABLE
   status        TransactionStatus @default(POSTED)
   createdAt     DateTime          @default(now())
 
