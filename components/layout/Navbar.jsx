@@ -362,12 +362,12 @@ export default function Navbar() {
                 {/* Profile Modal — Sits in fixed overlay so moving mouse over Store/Category Nav NEVER auto-closes it */}
                 {profileModalOpen && typeof document !== 'undefined' && createPortal(
                   <div
-                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md animate-in fade-in zoom-in-95 duration-150"
+                    className="fixed inset-0 z-[100] flex items-start justify-end bg-transparent p-3 pt-[4.5rem] sm:p-4 sm:pt-[4.5rem] animate-in fade-in duration-150"
                     onMouseDown={(event) => {
                       if (event.target === event.currentTarget) setProfileModalOpen(false);
                     }}
                   >
-                    <div className="glass-modal rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200/80 dark:border-slate-800 space-y-5 text-slate-900 dark:text-white">
+                    <div className="glass-modal max-h-[calc(100dvh-5.5rem)] w-full max-w-sm overflow-y-auto rounded-2xl border border-slate-200/80 p-4 shadow-2xl dark:border-slate-800 sm:p-5 space-y-4 text-slate-900 dark:text-white animate-in slide-in-from-top-2 zoom-in-95 duration-150">
                       {/* Modal Header */}
                       <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800/80 pb-4">
                         <div className="flex items-center gap-3">
