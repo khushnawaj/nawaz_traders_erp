@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getPartyProfileById } from '@/server/services/partyService';
 import { prisma } from '@/lib/db/prisma';
+import { requireApiAuth } from '@/lib/auth/apiAuth';
 
 export async function GET(request, context) {
   try {
@@ -120,6 +121,9 @@ export async function PUT(request, context) {
 
 export async function DELETE(request, context) {
   try {
+    const { errorResponse } = await requireApiAuth(request, ['OWNER', 'CO_OWNER', 'ADMIN']);
+    if (errorResponse) return errorResponse;
+
     const params = await context?.params;
     const id = params?.id;
 
@@ -130,11 +134,19 @@ export async function DELETE(request, context) {
       );
     }
 
-    await prisma.party.delete({ where: { id } });
+    const party = await prisma.party.findUnique({ where: { id }, select: { id: true } });
+    if (!party) {
+      return NextResponse.json({ success: false, error: 'Party not found' }, { status: 404 });
+    }
+
+    await prisma.$transaction([
+      prisma.party.update({ where: { id }, data: { status: 'INACTIVE' } }),
+      prisma.user.updateMany({ where: { partyId: id }, data: { status: 'INACTIVE' } }),
+    ]);
 
     return NextResponse.json({
       success: true,
-      message: 'Party deleted successfully',
+      message: 'Party removed from the active directory. Transaction history was preserved.',
     });
   } catch (error) {
     console.error('Error deleting party:', error);
