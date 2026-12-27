@@ -40,6 +40,30 @@ import Breadcrumb from '@/components/layout/Breadcrumb';
 import { formatCurrency, formatWeight } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
+function getPurchaseDateRange(mode, value) {
+  if (!value || mode === 'ALL') return null;
+  let start;
+  let end;
+
+  if (mode === 'DATE') {
+    start = new Date(`${value}T00:00:00.000Z`);
+    if (Number.isNaN(start.getTime())) return null;
+    end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  } else if (mode === 'MONTH') {
+    const [year, month] = value.split('-').map(Number);
+    if (!year || !month || month < 1 || month > 12) return null;
+    start = new Date(Date.UTC(year, month - 1, 1));
+    end = new Date(Date.UTC(year, month, 1));
+  } else if (mode === 'YEAR') {
+    const year = Number(value);
+    if (!Number.isInteger(year) || year < 1900 || year > 9999) return null;
+    start = new Date(Date.UTC(year, 0, 1));
+    end = new Date(Date.UTC(year + 1, 0, 1));
+  }
+
+  return start && end ? { from: start.toISOString(), to: end.toISOString() } : null;
+}
+
 export default function FarmerProfilePage() {
   const params = useParams();
   const id = params?.id;
@@ -50,6 +74,10 @@ export default function FarmerProfilePage() {
   const [isAdvanceModalOpen, setIsAdvanceModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [purchaseFilterLoading, setPurchaseFilterLoading] = useState(false);
+  const [purchaseTotal, setPurchaseTotal] = useState(0);
+  const [purchaseDateMode, setPurchaseDateMode] = useState('ALL');
+  const [purchaseDateValue, setPurchaseDateValue] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
   const [paymentView, setPaymentView] = useState('ALL');
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
@@ -81,6 +109,7 @@ export default function FarmerProfilePage() {
       const json = await res.json();
       if (json.success) {
         setFarmer(json.data);
+        setPurchaseTotal(json.data?._count?.purchases || 0);
       }
 
       const resAdv = await fetch(`/api/farmer/advance-requests?partyId=${id}`);
@@ -100,17 +129,54 @@ export default function FarmerProfilePage() {
     setLoadingMore(true);
     try {
       const existing = farmer[section === 'ledger' ? 'ledgerEntries' : section] || [];
-      const response = await fetch(`/api/parties/${id}?section=${section}&skip=${existing.length}`);
+      const query = new URLSearchParams({ section, skip: String(existing.length) });
+      if (section === 'purchases') {
+        const range = getPurchaseDateRange(purchaseDateMode, purchaseDateValue);
+        if (range) {
+          query.set('from', range.from);
+          query.set('to', range.to);
+        }
+      }
+      const response = await fetch(`/api/parties/${id}?${query.toString()}`);
       const json = await response.json();
       if (!response.ok || !json.success) throw new Error(json.error || 'Could not load older records');
       const key = section === 'ledger' ? 'ledgerEntries' : section;
       setFarmer((current) => current ? { ...current, [key]: [...(current[key] || []), ...json.data.entries] } : current);
+      if (section === 'purchases') setPurchaseTotal(json.data.total);
     } catch (error) {
       toast.error(error.message || 'Could not load older records');
     } finally {
       setLoadingMore(false);
     }
   };
+
+  useEffect(() => {
+    if (!id || activeTab !== 'purchases') return;
+    let cancelled = false;
+    const loadFilteredPurchases = async () => {
+      setPurchaseFilterLoading(true);
+      try {
+        const query = new URLSearchParams({ section: 'purchases', skip: '0' });
+        const range = getPurchaseDateRange(purchaseDateMode, purchaseDateValue);
+        if (range) {
+          query.set('from', range.from);
+          query.set('to', range.to);
+        }
+        const response = await fetch(`/api/parties/${id}?${query.toString()}`);
+        const json = await response.json();
+        if (!response.ok || !json.success) throw new Error(json.error || 'Could not load purchases');
+        if (cancelled) return;
+        setFarmer((current) => current ? { ...current, purchases: json.data.entries } : current);
+        setPurchaseTotal(json.data.total);
+      } catch (error) {
+        if (!cancelled) toast.error(error.message || 'Could not load purchases');
+      } finally {
+        if (!cancelled) setPurchaseFilterLoading(false);
+      }
+    };
+    loadFilteredPurchases();
+    return () => { cancelled = true; };
+  }, [id, activeTab, purchaseDateMode, purchaseDateValue]);
 
   const deleteRecord = async (type, record) => {
     const label = type === 'purchase' ? 'purchase voucher' : 'payment';
@@ -268,8 +334,8 @@ export default function FarmerProfilePage() {
                 {farmer.avatarUrl ? (
                   <img src={farmer.avatarUrl} alt={farmer.name} className="w-full h-full object-cover" />
                 ) : (
-                  <div className="w-full h-full bg-gradient-to-tr from-amber-500 via-amber-400 to-emerald-500 flex items-center justify-center text-slate-950 font-bold text-3xl">
-                    {farmer.name.charAt(0).toUpperCase()}
+                  <div className="w-full h-full bg-gradient-to-tr from-amber-500 via-amber-400 to-emerald-500 flex items-center justify-center text-white">
+                    <Wheat className="w-10 h-10" aria-label="Farmer profile" />
                   </div>
                 )}
               </div>
@@ -584,6 +650,46 @@ export default function FarmerProfilePage() {
             </button>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-200/60 bg-slate-50/60 px-4 py-3 dark:border-slate-800/60 dark:bg-slate-950/30">
+            <label htmlFor="purchase-date-filter" className="text-xs font-semibold text-slate-600 dark:text-slate-300">Filter purchases by</label>
+            <select
+              id="purchase-date-filter"
+              value={purchaseDateMode}
+              onChange={(event) => {
+                setPurchaseDateMode(event.target.value);
+                setPurchaseDateValue('');
+              }}
+              className="app-select w-auto min-w-36 py-2 text-xs"
+            >
+              <option value="ALL">All dates</option>
+              <option value="DATE">Specific date</option>
+              <option value="MONTH">Month</option>
+              <option value="YEAR">Year</option>
+            </select>
+            {purchaseDateMode !== 'ALL' && (
+              <input
+                aria-label={`Choose purchase ${purchaseDateMode.toLowerCase()}`}
+                type={purchaseDateMode === 'DATE' ? 'date' : purchaseDateMode === 'MONTH' ? 'month' : 'number'}
+                min={purchaseDateMode === 'YEAR' ? '1900' : undefined}
+                max={purchaseDateMode === 'YEAR' ? String(new Date().getFullYear()) : undefined}
+                step={purchaseDateMode === 'YEAR' ? '1' : undefined}
+                placeholder={purchaseDateMode === 'YEAR' ? 'Year' : undefined}
+                value={purchaseDateValue}
+                onChange={(event) => setPurchaseDateValue(event.target.value)}
+                className="app-input w-auto min-w-36 py-2 text-xs"
+              />
+            )}
+            {purchaseDateValue && (
+              <button
+                type="button"
+                onClick={() => { setPurchaseDateMode('ALL'); setPurchaseDateValue(''); }}
+                className="rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+              >
+                Clear filter
+              </button>
+            )}
+          </div>
+
           {/* Multi-Grain Purchases Breakdown Strip */}
           {multiGrainSummary.grains.length > 0 && (
             <div className="p-4 bg-amber-500/5 dark:bg-amber-500/10 border-b border-amber-500/20 space-y-3">
@@ -622,9 +728,15 @@ export default function FarmerProfilePage() {
             </div>
           )}
 
-          {!farmer.purchases || farmer.purchases.length === 0 ? (
+          {purchaseFilterLoading ? (
+            <div className="flex items-center justify-center gap-2 p-8 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              <LoaderCircle className="h-4 w-4 animate-spin" /> Loading purchases…
+            </div>
+          ) : !farmer.purchases || farmer.purchases.length === 0 ? (
             <div className="p-8 text-center text-slate-500 dark:text-slate-400 text-xs font-normal">
-              No grain purchases recorded for this farmer yet. Click &quot;+ Record New Purchase&quot; to buy crop.
+              {purchaseDateMode === 'ALL' || !purchaseDateValue
+                ? 'No grain purchases recorded for this farmer yet. Click “+ Record New Purchase” to buy crop.'
+                : 'No purchases found for the selected period.'}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -746,7 +858,7 @@ export default function FarmerProfilePage() {
               </table>
             </div>
           )}
-          {(farmer._count?.purchases || 0) > (farmer.purchases?.length || 0) && (
+          {purchaseTotal > (farmer.purchases?.length || 0) && (
             <div className="p-3 text-center border-t border-slate-200/60 dark:border-slate-800/60">
               <button disabled={loadingMore} onClick={() => loadOlder('purchases')} className="text-xs font-semibold text-emerald-600 disabled:opacity-50">
                 {loadingMore ? <span className="inline-flex items-center gap-1"><LoaderCircle className="w-3 h-3 animate-spin" /> Loading…</span> : 'Load older purchases'}

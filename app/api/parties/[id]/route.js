@@ -28,15 +28,24 @@ export async function GET(request, context) {
           prisma.partyLedger.count({ where: { partyId: id } }),
         ]);
       } else if (section === 'purchases') {
+        const from = searchParams.get('from');
+        const to = searchParams.get('to');
+        const purchaseWhere = { partyId: id };
+        if (from || to) {
+          purchaseWhere.date = {
+            ...(from ? { gte: new Date(from) } : {}),
+            ...(to ? { lt: new Date(to) } : {}),
+          };
+        }
         [entries, total] = await Promise.all([
           prisma.purchase.findMany({
-            where: { partyId: id }, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], skip, take,
+            where: purchaseWhere, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], skip, take,
             include: {
               godown: { select: { id: true, name: true } },
               items: { include: { commodity: { select: { id: true, name: true, localName: true } }, unit: { select: { id: true, code: true } } } },
             },
           }),
-          prisma.purchase.count({ where: { partyId: id } }),
+          prisma.purchase.count({ where: purchaseWhere }),
         ]);
       } else if (section === 'payments') {
         [entries, total] = await Promise.all([

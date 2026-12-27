@@ -341,8 +341,8 @@ export default function FarmersPage() {
           {/* Search Input */}
           <div className="relative w-full sm:w-80">
             <input
-              type="text"
-              placeholder="Search by name, village, mobile, code..."
+              type="search"
+              placeholder="Search farmer by name, village, mobile, or code..."
               value={search}
               onChange={(e) => dispatch(setSearch(e.target.value))}
               className="app-input app-input-with-icon"
@@ -463,7 +463,7 @@ export default function FarmersPage() {
                 <div className={`absolute inset-x-0 top-0 h-1 ${balanceClear || balanceType === 'RECEIVABLE' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
                 <div className="flex items-start gap-3.5">
                   <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-emerald-500 text-lg font-bold text-slate-950 ring-4 ring-amber-50 dark:ring-slate-800">
-                    {farmer.avatarUrl ? <img src={farmer.avatarUrl} alt={farmer.name} className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center">{farmer.name.charAt(0).toUpperCase()}</span>}
+                    {farmer.avatarUrl ? <img src={farmer.avatarUrl} alt={farmer.name} className="h-full w-full object-cover" /> : <Wheat className="mx-auto h-7 w-7 text-white" aria-label="Farmer profile" />}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="mb-1 flex flex-wrap items-center gap-1.5">
