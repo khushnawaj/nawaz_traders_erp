@@ -360,6 +360,41 @@
 .header-illustration-light { color: rgb(167 243 208 / 0.24); }
 .dark .header-illustration:not(.header-illustration-light) { color: rgb(110 231 183 / 0.22); }
 
+.card-art-host {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.card-illustration {
+  position: absolute;
+  right: 0.55rem;
+  bottom: 0.4rem;
+  width: 3.5rem;
+  height: 2rem;
+  color: rgb(5 150 105 / 0.34);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.card-illustration[data-kind="wheat"] { color: rgb(180 120 20 / 0.38); }
+.card-illustration[data-kind="chart"], .card-illustration[data-kind="vehicle"] { color: rgb(37 99 235 / 0.3); }
+.dark .card-illustration { color: rgb(110 231 183 / 0.3); }
+.dark .card-illustration[data-kind="wheat"] { color: rgb(251 191 36 / 0.34); }
+.dark .card-illustration[data-kind="chart"], .dark .card-illustration[data-kind="vehicle"] { color: rgb(147 197 253 / 0.32); }
+.card-art-metric > :last-child { padding-right: 3.5rem; }
+.card-art-compact .card-illustration { width: 2.5rem; height: 1.5rem; }
+.card-art-compact > :last-child { padding-right: 2rem; }
+.card-art-directory .card-illustration {
+  top: 0.45rem;
+  right: 0.55rem;
+  bottom: auto;
+  width: 2.75rem;
+  height: 1.6rem;
+  opacity: 0.75;
+}
+.card-art-module > div { padding-right: 2.25rem; }
+
 @media (min-width: 768px) {
   .header-art-soft { padding: 1.5rem; }
   .header-illustration { display: block; }
@@ -370,7 +405,7 @@
 @media print {
   @page { size: auto; margin: 10mm; }
   html, body { height: auto !important; min-height: 0 !important; display: block !important; background: white !important; color: black !important; }
-  nav, footer, .no-print { display: none !important; }
+  nav, footer, .no-print, .card-illustration, .header-illustration { display: none !important; }
   body.erp-printing > :not(#erp-print-root) { display: none !important; }
   body.erp-printing #erp-print-root { display: block !important; width: 100% !important; }
   #erp-print-root, #erp-print-root * {

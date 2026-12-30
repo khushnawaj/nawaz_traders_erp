@@ -1,4 +1,5 @@
 'use client';
+import { CardIllustration } from '@/components/common/HeaderIllustration';
 import HeaderIllustration from '@/components/common/HeaderIllustration';
 
 import { useState, useEffect } from 'react';
@@ -176,7 +177,7 @@ export default function EmployeesPage() {
 
       {/* Metric Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="glass-modal p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm font-outfit">
+        <div className="card-art-host card-art-metric glass-modal p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm font-outfit"><CardIllustration kind="people" />
           <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider">
             <span>Total Active Staff</span>
             <div className="p-2 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
@@ -187,7 +188,7 @@ export default function EmployeesPage() {
           <p className="text-xs text-slate-500 mt-1 font-medium">Registered Workforce</p>
         </div>
 
-        <div className="glass-modal p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm font-outfit">
+        <div className="card-art-host card-art-metric glass-modal p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm font-outfit"><CardIllustration kind="receipt" />
           <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider">
             <span>Drivers & Transport</span>
             <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
@@ -198,7 +199,7 @@ export default function EmployeesPage() {
           <p className="text-xs text-slate-500 mt-1 font-medium">Tractor & Truck Drivers</p>
         </div>
 
-        <div className="glass-modal p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm font-outfit">
+        <div className="card-art-host card-art-metric glass-modal p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm font-outfit"><CardIllustration kind="coins" />
           <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider">
             <span>Loaders & Labour</span>
             <div className="p-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
@@ -209,7 +210,7 @@ export default function EmployeesPage() {
           <p className="text-xs text-slate-500 mt-1 font-medium">Mandi Bag Workers</p>
         </div>
 
-        <div className="glass-modal p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm font-outfit">
+        <div className="card-art-host card-art-metric glass-modal p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm font-outfit"><CardIllustration kind="chart" />
           <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider">
             <span>Monthly Payroll</span>
             <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">

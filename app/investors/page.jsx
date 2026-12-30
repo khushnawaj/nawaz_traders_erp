@@ -1,4 +1,5 @@
 'use client';
+import { CardIllustration } from '@/components/common/HeaderIllustration';
 import HeaderIllustration from '@/components/common/HeaderIllustration';
 import { confirmAction } from '@/lib/confirmAction';
 
@@ -131,7 +132,7 @@ export default function InvestorsPage() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {/* Metric Summary Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="glass-modal p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition">
+          <div className="card-art-host card-art-metric glass-modal p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition"><CardIllustration kind="bank" />
             <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider font-outfit">
               <span>Total Principal Invested</span>
               <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
@@ -146,7 +147,7 @@ export default function InvestorsPage() {
             </div>
           </div>
 
-          <div className="glass-modal p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition">
+          <div className="card-art-host card-art-metric glass-modal p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition"><CardIllustration kind="coins" />
             <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider font-outfit">
               <span>Outstanding Payables</span>
               <div className="p-2 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400">
@@ -161,7 +162,7 @@ export default function InvestorsPage() {
             </div>
           </div>
 
-          <div className="glass-modal p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition">
+          <div className="card-art-host card-art-metric glass-modal p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition"><CardIllustration kind="receipt" />
             <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider font-outfit">
               <span>Principal Repaid</span>
               <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
@@ -176,7 +177,7 @@ export default function InvestorsPage() {
             </div>
           </div>
 
-          <div className="glass-modal p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition">
+          <div className="card-art-host card-art-metric glass-modal p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition"><CardIllustration kind="chart" />
             <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider font-outfit">
               <span>Interest & Profits Paid</span>
               <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500">

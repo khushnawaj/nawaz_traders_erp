@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
+import { CardIllustration } from '@/components/common/HeaderIllustration';
 
 const accents = {
   emerald: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-emerald-500/15',
@@ -44,9 +45,10 @@ export function DashboardSectionHeading({ icon: Icon, title, subtitle }) {
   );
 }
 
-export function DashboardMetricCard({ icon: Icon, accent, title, value, detail, loading }) {
+export function DashboardMetricCard({ icon: Icon, accent, title, value, detail, loading, illustration = 'wheat' }) {
   return (
-    <article className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+    <article className="card-art-host card-art-metric rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+      <CardIllustration kind={illustration} />
       <div className="mb-4 flex items-start justify-between gap-2">
         <span className={`flex h-10 w-10 items-center justify-center rounded-xl ring-1 ring-inset ${accents[accent] || accents.emerald}`}>
           <Icon className="h-5 w-5" aria-hidden="true" />

@@ -1,4 +1,5 @@
 'use client';
+import { CardIllustration } from '@/components/common/HeaderIllustration';
 import HeaderIllustration from '@/components/common/HeaderIllustration';
 import { confirmAction } from '@/lib/confirmAction';
 
@@ -149,7 +150,7 @@ export default function SalesPage() {
 
       {/* Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="glass-card p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xl relative overflow-hidden group hover:border-purple-500/40 transition-all duration-300">
+        <div className="card-art-host card-art-metric glass-card p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xl relative overflow-hidden group hover:border-purple-500/40 transition-all duration-300"><CardIllustration kind="chart" />
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
             <span className="text-[11px] font-extrabold uppercase tracking-wider">Total Sales Revenue</span>
             <div className="p-2 bg-purple-500/10 text-purple-600 dark:text-purple-400 rounded-xl border border-purple-500/20 group-hover:scale-110 transition-transform">
@@ -162,7 +163,7 @@ export default function SalesPage() {
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Across {sales.length} Commercial Invoices</p>
         </div>
 
-        <div className="glass-card p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xl relative overflow-hidden group hover:border-amber-500/40 transition-all duration-300">
+        <div className="card-art-host card-art-metric glass-card p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xl relative overflow-hidden group hover:border-amber-500/40 transition-all duration-300"><CardIllustration kind="wheat" />
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
             <span className="text-[11px] font-extrabold uppercase tracking-wider">Total Grain Sold</span>
             <div className="p-2 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-xl border border-amber-500/20 group-hover:scale-110 transition-transform">
@@ -177,7 +178,7 @@ export default function SalesPage() {
           </p>
         </div>
 
-        <div className="glass-card p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xl relative overflow-hidden group hover:border-emerald-500/40 transition-all duration-300">
+        <div className="card-art-host card-art-metric glass-card p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xl relative overflow-hidden group hover:border-emerald-500/40 transition-all duration-300"><CardIllustration kind="coins" />
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
             <span className="text-[11px] font-extrabold uppercase tracking-wider">Payments Collected</span>
             <div className="p-2 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-xl border border-emerald-500/20 group-hover:scale-110 transition-transform">
@@ -190,7 +191,7 @@ export default function SalesPage() {
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Received from Rice Mills / Buyers</p>
         </div>
 
-        <div className="glass-card p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xl relative overflow-hidden group hover:border-amber-500/40 transition-all duration-300">
+        <div className="card-art-host card-art-metric glass-card p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xl relative overflow-hidden group hover:border-amber-500/40 transition-all duration-300"><CardIllustration kind="ledger" />
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
             <span className="text-[11px] font-extrabold uppercase tracking-wider">Outstanding Receivables</span>
             <div className="p-2 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-xl border border-amber-500/20 group-hover:scale-110 transition-transform">

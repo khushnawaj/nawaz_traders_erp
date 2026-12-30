@@ -1,5 +1,6 @@
 'use client';
 import HeaderIllustration from '@/components/common/HeaderIllustration';
+import { CardIllustration } from '@/components/common/HeaderIllustration';
 import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -463,10 +464,11 @@ export default function FarmersPage() {
               return (
               <div
                 key={farmer.id}
-                className="group relative flex flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-xl dark:border-slate-800 dark:bg-slate-900/85 dark:hover:border-emerald-800"
+                className="card-art-host card-art-directory group flex flex-col rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-xl dark:border-slate-800 dark:bg-slate-900/85 dark:hover:border-emerald-800"
               >
+                <CardIllustration kind="wheat" />
                 <div className={`absolute inset-x-0 top-0 h-1 ${balanceClear || balanceType === 'RECEIVABLE' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                <div className="flex items-start gap-3.5">
+                <div className="flex items-start gap-3.5 pr-8">
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-emerald-500 text-lg font-bold text-slate-950 ring-4 ring-amber-50 dark:ring-slate-800">
                     {farmer.avatarUrl ? <img src={farmer.avatarUrl} alt={farmer.name} className="h-full w-full object-cover object-center" /> : <User className="h-7 w-7 text-white" aria-label="Farmer profile" />}
                   </div>

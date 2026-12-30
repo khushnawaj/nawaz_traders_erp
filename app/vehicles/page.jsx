@@ -1,4 +1,5 @@
 'use client';
+import { CardIllustration } from '@/components/common/HeaderIllustration';
 import HeaderIllustration from '@/components/common/HeaderIllustration';
 
 import { useState, useEffect } from 'react';
@@ -154,7 +155,7 @@ export default function VehiclesPage() {
 
       {/* 4-Card Fleet Metric Summary Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="glass-card p-4 sm:p-5 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 shadow-lg space-y-2 relative overflow-hidden">
+        <div className="card-art-host card-art-metric glass-card p-4 sm:p-5 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 shadow-lg space-y-2 relative overflow-hidden"><CardIllustration kind="vehicle" />
           <div className="flex items-center justify-between">
             <span className="text-slate-500 dark:text-slate-400 text-xs font-medium uppercase tracking-wider">Total Fleet Size</span>
             <div className="p-2 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-2xl border border-emerald-500/20">
@@ -173,7 +174,7 @@ export default function VehiclesPage() {
           </div>
         </div>
 
-        <div className="glass-card p-4 sm:p-5 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 shadow-lg space-y-2 relative overflow-hidden">
+        <div className="card-art-host card-art-metric glass-card p-4 sm:p-5 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 shadow-lg space-y-2 relative overflow-hidden"><CardIllustration kind="coins" />
           <div className="flex items-center justify-between">
             <span className="text-slate-500 dark:text-slate-400 text-xs font-medium uppercase tracking-wider">Total Fuel Expense</span>
             <div className="p-2 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-2xl border border-amber-500/20">
@@ -188,7 +189,7 @@ export default function VehiclesPage() {
           </p>
         </div>
 
-        <div className="glass-card p-4 sm:p-5 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 shadow-lg space-y-2 relative overflow-hidden">
+        <div className="card-art-host card-art-metric glass-card p-4 sm:p-5 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 shadow-lg space-y-2 relative overflow-hidden"><CardIllustration kind="receipt" />
           <div className="flex items-center justify-between">
             <span className="text-slate-500 dark:text-slate-400 text-xs font-medium uppercase tracking-wider">Avg. Fuel Price</span>
             <div className="p-2 bg-purple-500/10 text-purple-600 dark:text-purple-400 rounded-2xl border border-purple-500/20">
@@ -203,7 +204,7 @@ export default function VehiclesPage() {
           </p>
         </div>
 
-        <div className="glass-card p-4 sm:p-5 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 shadow-lg space-y-2 relative overflow-hidden">
+        <div className="card-art-host card-art-metric glass-card p-4 sm:p-5 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 shadow-lg space-y-2 relative overflow-hidden"><CardIllustration kind="chart" />
           <div className="flex items-center justify-between">
             <span className="text-slate-500 dark:text-slate-400 text-xs font-medium uppercase tracking-wider">Driver Duty Status</span>
             <div className="p-2 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-2xl border border-indigo-500/20">

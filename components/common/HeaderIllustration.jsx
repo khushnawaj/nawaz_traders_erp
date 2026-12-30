@@ -18,6 +18,26 @@ function WheatStems() {
 }
 
 const illustrations = {
+  chart: (
+    <g>
+      <path d="M29 98 H191 M41 92 V69 H62 V92 M79 92 V54 H100 V92 M117 92 V38 H138 V92 M155 92 V22 H176 V92" />
+      <path d="M33 54 L82 35 L111 40 L175 12 M159 12 H175 V28" />
+    </g>
+  ),
+  coins: (
+    <g>
+      <ellipse cx="72" cy="47" rx="38" ry="12" />
+      <path d="M34 47 V85 C34 101 110 101 110 85 V47 M34 60 C34 76 110 76 110 60 M34 73 C34 89 110 89 110 73" />
+      <ellipse cx="150" cy="75" rx="35" ry="11" />
+      <path d="M115 75 V96 C115 111 185 111 185 96 V75 M115 86 C115 101 185 101 185 86" />
+    </g>
+  ),
+  receipt: (
+    <g>
+      <path d="M55 17 H143 V103 L132 96 L121 103 L110 96 L99 103 L88 96 L77 103 L66 96 L55 103Z" />
+      <path d="M70 33 H127 M70 45 H127 M70 57 H104 M70 73 H127 M70 84 H96" />
+    </g>
+  ),
   ledger: (
     <g>
       <path d="M29 32 Q55 22 86 35 Q114 22 143 32 V94 Q115 85 86 99 Q56 85 29 94Z M86 35 V99" />
@@ -60,6 +80,16 @@ const illustrations = {
     </g>
   ),
 };
+
+export function CardIllustration({ kind = 'wheat' }) {
+  return (
+    <svg viewBox="10 8 195 108" fill="none" aria-hidden="true" data-kind={kind} className="card-illustration">
+      <g stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+        {illustrations[kind] || <WheatStems />}
+      </g>
+    </svg>
+  );
+}
 
 export default function HeaderIllustration({ kind = 'wheat', light = false }) {
   return (

@@ -1,5 +1,6 @@
 'use client';
 import HeaderIllustration from '@/components/common/HeaderIllustration';
+import { CardIllustration } from '@/components/common/HeaderIllustration';
 import { confirmAction } from '@/lib/confirmAction';
 import DocumentActions from '@/components/common/DocumentActions';
 
@@ -584,7 +585,8 @@ export default function AccountingPage() {
             ['Money out', summary?.totalOut, 'text-rose-700 dark:text-rose-400'],
             ['Closing balance', summary?.closingBalance, 'text-slate-900 dark:text-white'],
           ].map(([label, value, color]) => (
-            <div key={label} className={`rounded-2xl border p-3 sm:p-4 ${label === 'Closing balance' ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/30' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'}`}>
+            <div key={label} className={`card-art-host card-art-metric card-art-compact rounded-2xl border p-3 sm:p-4 ${label === 'Closing balance' ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/30' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'}`}>
+              <CardIllustration kind={label === 'Closing balance' ? 'ledger' : 'coins'} />
               <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{label}</p>
               <p className={`mt-1 break-words font-mono text-sm font-bold sm:text-lg ${color}`}>{loading || !summary ? '—' : money(value)}</p>
             </div>

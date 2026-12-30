@@ -25,6 +25,7 @@ import {
   Store,
   ShieldAlert
 } from 'lucide-react';
+import { CardIllustration } from '@/components/common/HeaderIllustration';
 import { DashboardGrainArt, DashboardMetricCard, DashboardSectionHeading, DashboardShortcut } from '@/components/dashboard/DashboardElements';
 import { Activity } from 'lucide-react';
 import DashboardSlider from '@/components/dashboard/DashboardSlider';
@@ -142,9 +143,9 @@ export default function HomePage() {
           <DashboardSectionHeading icon={Activity} title="Financial & operations overview" subtitle="Today's activity and outstanding balances" />
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-4">
             <DashboardMetricCard icon={Wheat} accent="emerald" title="Today's procurement" value={formatCurrency(stats.purchasesTodayAmount)} detail={Number(stats.purchasesTodayQuintal || 0).toFixed(2) + ' quintals · ' + stats.purchasesTodayCount + ' receipts'} loading={loadingStats} />
-            <DashboardMetricCard icon={TrendingUp} accent="blue" title="Today's sales" value={formatCurrency(stats.salesTodayAmount)} detail={Number(stats.salesTodayQuintal || 0).toFixed(2) + ' quintals dispatched'} loading={loadingStats} />
-            <DashboardMetricCard icon={ArrowUpRight} accent="amber" title="Party receivables (DR)" value={formatCurrency(stats.totalReceivables)} detail="From rice mills & buyers" loading={loadingStats} />
-            <DashboardMetricCard icon={ArrowDownRight} accent="rose" title="Farmer payables (CR)" value={formatCurrency(stats.totalPayables)} detail="Pending farmer crop dues" loading={loadingStats} />
+            <DashboardMetricCard icon={TrendingUp} accent="blue" illustration="chart" title="Today's sales" value={formatCurrency(stats.salesTodayAmount)} detail={Number(stats.salesTodayQuintal || 0).toFixed(2) + ' quintals dispatched'} loading={loadingStats} />
+            <DashboardMetricCard icon={ArrowUpRight} accent="amber" illustration="receipt" title="Party receivables (DR)" value={formatCurrency(stats.totalReceivables)} detail="From rice mills & buyers" loading={loadingStats} />
+            <DashboardMetricCard icon={ArrowDownRight} accent="rose" illustration="coins" title="Farmer payables (CR)" value={formatCurrency(stats.totalPayables)} detail="Pending farmer crop dues" loading={loadingStats} />
           </div>
         </section>
       )}
@@ -252,7 +253,8 @@ export default function HomePage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <Link href="/farmers" className="glass-card glass-card-hover p-4 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 block group">
+          <Link href="/farmers" className="card-art-host card-art-directory card-art-module glass-card glass-card-hover p-4 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 block group">
+            <CardIllustration kind="wheat" />
             <div className="flex items-start gap-3.5">
               <div className="p-2.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-2xl border border-amber-500/20">
                 <Wheat className="w-5 h-5" />
@@ -268,7 +270,8 @@ export default function HomePage() {
             </div>
           </Link>
 
-          <Link href="/parties" className="glass-card glass-card-hover p-4 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 block group">
+          <Link href="/parties" className="card-art-host card-art-directory card-art-module glass-card glass-card-hover p-4 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 block group">
+            <CardIllustration kind="people" />
             <div className="flex items-start gap-3.5">
               <div className="p-2.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-2xl border border-emerald-500/20">
                 <Users className="w-5 h-5" />
@@ -284,7 +287,8 @@ export default function HomePage() {
             </div>
           </Link>
 
-          <Link href="/godowns" className="glass-card glass-card-hover p-4 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 block group">
+          <Link href="/godowns" className="card-art-host card-art-directory card-art-module glass-card glass-card-hover p-4 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 block group">
+            <CardIllustration kind="warehouse" />
             <div className="flex items-start gap-3.5">
               <div className="p-2.5 bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-2xl border border-blue-500/20">
                 <Warehouse className="w-5 h-5" />
