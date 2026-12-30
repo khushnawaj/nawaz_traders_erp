@@ -1,4 +1,5 @@
 'use client';
+import DocumentActions from '@/components/common/DocumentActions';
 
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
@@ -158,9 +159,7 @@ export default function PartyProfilePage() {
     window.open(url, '_blank');
   };
 
-  const handlePrintPassbook = () => {
-    window.print();
-  };
+
 
   if (loading) {
     return (
@@ -185,7 +184,7 @@ export default function PartyProfilePage() {
   const totalSales = party.sales?.reduce((acc, p) => acc + (parseFloat(p.netAmount) || 0), 0) || 0;
 
   return (
-    <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-in fade-in duration-200">
+    <main data-document="party-passbook" className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-in fade-in duration-200">
       {/* Breadcrumb & Actions Bar */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 print:hidden">
         <Breadcrumb items={[{ label: 'Parties & Udhaar Khata', href: '/parties' }, { label: party.name }]} />
@@ -198,12 +197,7 @@ export default function PartyProfilePage() {
             <PlusCircle className="w-4 h-4 text-amber-300" /> Record Jama / Payment
           </button>
 
-          <button
-            onClick={handlePrintPassbook}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white rounded-xl text-xs font-medium shadow-sm transition"
-          >
-            <Printer className="w-4 h-4 text-amber-400" /> Print Passbook
-          </button>
+          <DocumentActions target="[data-document=party-passbook]" title={"Passbook-" + party.name} />
 
           <button
             onClick={handleShareWhatsApp}

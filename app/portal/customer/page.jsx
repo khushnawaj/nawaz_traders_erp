@@ -1,4 +1,5 @@
 'use client';
+import DocumentActions from '@/components/common/DocumentActions';
 
 import { useState, useEffect } from 'react';
 import { 
@@ -129,7 +130,7 @@ export default function CustomerPortalPage() {
   const totalPaid = paymentsList.reduce((acc, p) => acc + (parseFloat(p.amount) || 0), 0);
 
   return (
-    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-8 space-y-5 animate-in fade-in duration-200 font-sans">
+    <div data-document="customer-statement" className="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-8 space-y-5 animate-in fade-in duration-200 font-sans">
       {/* 1. Header Profile Banner */}
       <div className="glass-card p-4 sm:p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-md">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -165,13 +166,7 @@ export default function CustomerPortalPage() {
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
-            <button
-              onClick={() => window.print()}
-              className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition flex items-center justify-center gap-1.5 font-outfit shadow-sm"
-            >
-              <Printer className="w-4 h-4" />
-              <span>Print Statement</span>
-            </button>
+            <DocumentActions target="[data-document=customer-statement]" title="Customer-statement" />
             <button
               onClick={fetchPortalData}
               className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition"
@@ -420,13 +415,7 @@ export default function CustomerPortalPage() {
                 Exact double-entry ledger statement showing every invoice, debit, credit, and running balance.
               </p>
             </div>
-            <button
-              onClick={() => window.print()}
-              className="px-3.5 py-1.5 rounded-xl bg-blue-600 text-white font-bold text-xs uppercase transition flex items-center gap-1.5 font-outfit"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Print Passbook</span>
-            </button>
+            <DocumentActions target="[data-document=customer-statement]" title="Customer-statement" />
           </div>
 
           {ledgerEntries.length === 0 ? (

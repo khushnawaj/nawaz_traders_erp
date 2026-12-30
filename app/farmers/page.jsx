@@ -1,4 +1,5 @@
 'use client';
+import HeaderIllustration from '@/components/common/HeaderIllustration';
 import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -160,8 +161,8 @@ export default function FarmersPage() {
       <Breadcrumb items={[{ label: 'Farmer Directory' }]} />
 
       {/* Header Banner Card */}
-      <div className="glass-card p-6 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="header-art-host glass-card p-6 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative overflow-hidden">
+        <HeaderIllustration kind="wheat" />
         <div className="relative z-10 space-y-1">
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1">

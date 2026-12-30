@@ -1,4 +1,5 @@
 'use client';
+import HeaderIllustration from '@/components/common/HeaderIllustration';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -64,7 +65,8 @@ export default function PartiesPage() {
   return (
     <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Page Title Header */}
-      <div className="glass-card p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="header-art-host glass-card p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <HeaderIllustration kind="people" />
         <div>
           <h1 className="font-extrabold text-2xl text-slate-900 dark:text-white flex items-center gap-2.5">
             <Users className="w-6 h-6 text-emerald-600 dark:text-emerald-400" /> Party Directory

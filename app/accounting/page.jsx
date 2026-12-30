@@ -1,5 +1,7 @@
 'use client';
+import HeaderIllustration from '@/components/common/HeaderIllustration';
 import { confirmAction } from '@/lib/confirmAction';
+import DocumentActions from '@/components/common/DocumentActions';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -253,8 +255,7 @@ export default function AccountingPage() {
     }
   };
 
-  const exportCsv = async () => {
-    try {
+  const fetchExportLedger = async () => {
       const params = new URLSearchParams({ all: 'true' });
       if (filterAccount !== 'ALL') params.set('accountId', filterAccount);
       if (fromDate) params.set('from', fromDate);
@@ -265,7 +266,39 @@ export default function AccountingPage() {
       const response = await fetch(`/api/accounting/transactions?${params.toString()}`);
       const json = await response.json();
       if (!json.success) throw new Error(json.error || 'Could not export ledger');
-      const rows = json.data;
+      return json;
+  };
+
+  const getLedgerDocument = async () => {
+    const { data: rows, summary } = await fetchExportLedger();
+    const documentRoot = document.createElement('article');
+    const addText = (tag, value, parent = documentRoot) => {
+      const node = document.createElement(tag);
+      node.textContent = String(value ?? '');
+      parent.appendChild(node);
+      return node;
+    };
+    addText('h1', 'Nawaz Traders — Cashbook');
+    addText('p', (fromDate || 'Beginning') + ' to ' + (toDate || 'Present'));
+    if (summary) addText('p', 'Opening ' + money(summary.openingBalance) + ' · In ' + money(summary.totalIn) + ' · Out ' + money(summary.totalOut) + ' · Closing ' + money(summary.closingBalance));
+    addText('p', 'Summary covers the selected period and account. Rows reflect the applied filters.');
+    const table = document.createElement('table');
+    documentRoot.appendChild(table);
+    const heading = document.createElement('tr');
+    table.appendChild(heading);
+    ['Date', 'Direction', 'Amount', 'Account', 'Party', 'Method', 'Reference', 'Notes', 'Balance'].forEach((value) => addText('th', value, heading));
+    rows.forEach((entry) => {
+      const row = document.createElement('tr');
+      table.appendChild(row);
+      [businessDate(entry.date), entry.direction, money(entry.amount), entry.account?.name, entry.personName || entry.party?.name, entry.paymentMode, entry.checkNumber || entry.referenceNo, entry.notes, money(entry.runningBalance)]
+        .forEach((value) => addText('td', value, row));
+    });
+    return documentRoot;
+  };
+
+  const exportCsv = async () => {
+    try {
+      const { data: rows } = await fetchExportLedger();
       const columns = ['Date', 'Direction', 'Amount', 'Account', 'Person / Party', 'Category', 'Payment method', 'Cheque number', 'Cheque owner', 'Reference', 'Notes', 'Running balance'];
       const escape = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
       const csv = [columns, ...rows.map((entry) => [businessDate(entry.date), entry.direction, entry.amount, entry.account?.name, entry.personName || entry.party?.name, entry.category, entry.paymentMode, entry.checkNumber, entry.checkOwner, entry.referenceNo, entry.notes, entry.runningBalance])]
@@ -433,7 +466,8 @@ export default function AccountingPage() {
   return (
     <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Header */}
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
+      <header className="header-art-host header-art-soft flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
+        <HeaderIllustration kind="ledger" />
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white">Cashbook</h1>
           <p className="mt-0.5 text-xs text-slate-500">Cash and bank balance, receipts, and payments</p>
@@ -445,9 +479,7 @@ export default function AccountingPage() {
           <button onClick={exportCsv} className="rounded-xl border border-slate-300 p-2 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800" title="Export CSV" aria-label="Export CSV">
             <Download className="h-4 w-4" />
           </button>
-          <button onClick={() => window.print()} className="rounded-xl border border-slate-300 p-2 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800" title="Print" aria-label="Print cashbook">
-            <Printer className="h-4 w-4" />
-          </button>
+          <DocumentActions getDocument={getLedgerDocument} title="Cashbook" />
           <button onClick={() => openNewEntry('IN')} disabled={!accounts.length} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-600 disabled:opacity-50">
             <Plus className="h-4 w-4" /> Add transaction
           </button>

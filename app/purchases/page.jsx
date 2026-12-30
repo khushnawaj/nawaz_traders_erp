@@ -1,4 +1,5 @@
 'use client';
+import HeaderIllustration from '@/components/common/HeaderIllustration';
 import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect } from 'react';
@@ -120,7 +121,8 @@ export default function PurchasesPage() {
   return (
     <div className="max-w-[1550px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="header-art-host header-art-soft flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <HeaderIllustration kind="wheat" />
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 mb-1">
             <ShoppingBag className="w-3.5 h-3.5" /> Grain Procurement & Purchases

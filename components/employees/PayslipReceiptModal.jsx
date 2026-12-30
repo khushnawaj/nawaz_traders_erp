@@ -26,61 +26,12 @@ import {
 } from 'lucide-react';
 import { formatCurrency, numberToWordsINR } from '@/lib/utils';
 import toast from 'react-hot-toast';
+import DocumentActions from '@/components/common/DocumentActions';
 
 export default function PayslipReceiptModal({ isOpen, onClose, payrollData, employee }) {
   const printableRef = useRef(null);
 
   if (!isOpen || !employee || !payrollData) return null;
-
-  const handlePrint = () => {
-    const printContent = printableRef.current;
-    if (!printContent) {
-      window.print();
-      return;
-    }
-
-    // Isolated pop-up print window guarantees 100% clean PDF/Print rendering on mobile, desktop, and all browsers
-    const printWindow = window.open('', '_blank', 'width=900,height=1000');
-    if (!printWindow) {
-      window.print();
-      return;
-    }
-
-    const logoUrl = window.location.origin + '/images/nawaz-traders-primary.png';
-    const watermarkUrl = window.location.origin + '/images/circular logo.png';
-
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Payslip - ${employee.fullName} (${payrollData.monthLabel || 'Salary Voucher'})</title>
-          <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <script src="https://cdn.tailwindcss.com"></script>
-          <style>
-            @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap');
-            body { font-family: 'Outfit', sans-serif; background: #ffffff; color: #0f172a; margin: 0; padding: 24px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            @media print {
-              body { padding: 0; }
-              @page { size: A4 portrait; margin: 10mm; }
-            }
-          </style>
-        </head>
-        <body>
-          <div style="max-width: 800px; margin: 0 auto; position: relative;">
-            ${printContent.innerHTML}
-          </div>
-          <script>
-            window.onload = function() {
-              setTimeout(function() {
-                window.print();
-              }, 500);
-            };
-          </script>
-        </body>
-      </html>
-    `);
-    printWindow.document.close();
-  };
 
   const handleShareWhatsApp = () => {
     const message = `*NAWAZ TRADERS — MONTHLY SALARY SLIP*\n*Employee Name:* ${employee.fullName}\n*Employee Code:* ${employee.employeeCode}\n*Month:* ${payrollData.monthLabel || 'Current Month'}\n*Present Days:* ${payrollData.presentDays} Days (+ ${payrollData.paidLeaveDays || 0} Paid Leave)\n*Gross Salary:* ${formatCurrency(payrollData.grossSalary)}\n*Advance Deductions:* -${formatCurrency(payrollData.advanceDeduction)}\n*Net Paid Payout:* ${formatCurrency(payrollData.netPayable)}\n*Amount in Words:* ${numberToWordsINR(payrollData.netPayable)}\n\nThank you for working with Nawaz Traders!`;
@@ -112,13 +63,7 @@ export default function PayslipReceiptModal({ isOpen, onClose, payrollData, empl
               <Share2 className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Share</span> WhatsApp
             </button>
 
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-2xl flex items-center gap-1.5 transition cursor-pointer active:scale-95 shadow-md"
-            >
-              <Printer className="w-3.5 h-3.5" /> Print / Save PDF
-            </button>
+            <DocumentActions target={printableRef} title={"Payslip-" + employee.fullName} />
 
             <button
               type="button"

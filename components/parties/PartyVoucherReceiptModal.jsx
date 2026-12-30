@@ -2,13 +2,10 @@
 
 import { X, Printer, Share2, CheckCircle2, Building, Phone, Calendar } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
+import DocumentActions from '@/components/common/DocumentActions';
 
 export default function PartyVoucherReceiptModal({ isOpen, onClose, voucher, party }) {
   if (!isOpen || !voucher || !party) return null;
-
-  const handlePrint = () => {
-    window.print();
-  };
 
   const handleShareWhatsApp = () => {
     const isDebit = voucher.debit > 0;
@@ -47,13 +44,7 @@ export default function PartyVoucherReceiptModal({ isOpen, onClose, voucher, par
             >
               <Share2 className="w-4 h-4" /> Share
             </button>
-            <button
-              onClick={handlePrint}
-              className="p-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 transition text-xs font-semibold flex items-center gap-1"
-              title="Print Receipt Slip"
-            >
-              <Printer className="w-4 h-4" /> Print
-            </button>
+            <DocumentActions target="[data-document='party-voucher']" title={'Voucher-' + voucher.voucherNo} />
             <button
               onClick={onClose}
               className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
@@ -64,7 +55,7 @@ export default function PartyVoucherReceiptModal({ isOpen, onClose, voucher, par
         </div>
 
         {/* PRINTABLE RECEIPT CONTAINER */}
-        <div className="p-6 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50/50 dark:bg-slate-950/50 space-y-6">
+        <div data-document="party-voucher" className="p-6 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50/50 dark:bg-slate-950/50 space-y-6">
           
           {/* Header & Brand */}
           <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 pb-4">

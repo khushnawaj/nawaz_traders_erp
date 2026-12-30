@@ -1,4 +1,6 @@
 'use client';
+import DocumentActions from '@/components/common/DocumentActions';
+import { printDocument } from '@/lib/documentExport';
 import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect } from 'react';
@@ -70,7 +72,7 @@ export default function SaleDetailPage() {
   };
 
   const handlePrint = () => {
-    window.print();
+    printDocument(document.querySelector('.print-invoice-card'), 'Sale invoice');
   };
 
   const formatCurrency = (amount) => {
@@ -117,6 +119,7 @@ export default function SaleDetailPage() {
         </Link>
 
         <div className="flex items-center gap-3">
+          <DocumentActions target=".print-invoice-card" title={"Sale-" + sale.invoiceNo} showPrint={false} />
           <button
             onClick={handlePrint}
             className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-700 via-emerald-600 to-emerald-700 hover:from-emerald-600 hover:to-emerald-500 text-white text-xs font-black flex items-center gap-2 shadow-lg shadow-emerald-950/20 transition-all transform hover:-translate-y-0.5"

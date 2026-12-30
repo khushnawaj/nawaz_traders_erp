@@ -1,4 +1,6 @@
 'use client';
+import DocumentActions from '@/components/common/DocumentActions';
+import { printDocument } from '@/lib/documentExport';
 import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect } from 'react';
@@ -72,7 +74,7 @@ export default function PurchaseDetailPage() {
   };
 
   const handlePrint = () => {
-    window.print();
+    printDocument(document.querySelector('.print-invoice-card'), 'Purchase invoice');
   };
 
   const formatCurrency = (amount) => {
@@ -139,9 +141,7 @@ export default function PurchaseDetailPage() {
 
           <button
             onClick={() => {
-              document.body.classList.add('thermal-print-body');
-              window.print();
-              setTimeout(() => document.body.classList.remove('thermal-print-body'), 1000);
+              printDocument(document.querySelector('.print-invoice-card'), 'Purchase receipt', { thermal: true });
             }}
             className="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 shadow-md transition"
             title="Print 3-inch Weighbridge Receipt"
@@ -149,6 +149,7 @@ export default function PurchaseDetailPage() {
             <Printer className="w-4 h-4" /> 3-Inch Thermal Slip
           </button>
 
+          <DocumentActions target=".print-invoice-card" title={"Purchase-" + purchase.purchaseNo} showPrint={false} />
           <button
             onClick={handlePrint}
             className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-700 via-emerald-600 to-emerald-700 hover:from-emerald-600 hover:to-emerald-500 text-white text-xs font-black flex items-center gap-2 shadow-lg shadow-emerald-950/20 transition-all transform hover:-translate-y-0.5"

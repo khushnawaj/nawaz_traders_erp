@@ -1,4 +1,6 @@
 'use client';
+import HeaderIllustration from '@/components/common/HeaderIllustration';
+import DocumentActions from '@/components/common/DocumentActions';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -79,9 +81,7 @@ export default function ProfitLossReportPage() {
     }
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
+
 
   if (loading && !report) {
     return (
@@ -99,24 +99,19 @@ export default function ProfitLossReportPage() {
   };
 
   return (
-    <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-in fade-in duration-200">
+    <main data-document="profit-loss" className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-in fade-in duration-200">
       {/* Breadcrumb Navigation */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <Breadcrumb items={[{ label: 'Profit & Loss Statement' }]} />
 
         <div className="flex items-center gap-2">
-          <button
-            onClick={handlePrint}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold shadow-sm transition"
-          >
-            <Printer className="w-3.5 h-3.5 text-amber-400" /> Print P&L Statement
-          </button>
+          <DocumentActions target="[data-document=profit-loss]" title="Profit-and-loss" />
         </div>
       </div>
 
       {/* Header Banner Card */}
-      <div className="glass-card p-6 sm:p-8 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="header-art-host glass-card p-6 sm:p-8 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden">
+        <HeaderIllustration kind="ledger" />
 
         <div className="relative z-10 space-y-1">
           <div className="flex items-center gap-2">

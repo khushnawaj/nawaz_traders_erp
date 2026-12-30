@@ -1,4 +1,5 @@
 'use client';
+import HeaderIllustration from '@/components/common/HeaderIllustration';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -122,7 +123,8 @@ export default function VehiclesPage() {
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-in fade-in duration-200">
       {/* Top Header & Breadcrumbs */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="header-art-host header-art-soft flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <HeaderIllustration kind="vehicle" />
         <div className="space-y-1">
           <Breadcrumb items={[{ label: 'Fleet & Vehicles' }]} />
           <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-white tracking-tight">

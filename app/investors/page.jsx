@@ -1,4 +1,5 @@
 'use client';
+import HeaderIllustration from '@/components/common/HeaderIllustration';
 import { confirmAction } from '@/lib/confirmAction';
 
 import { useEffect, useState } from 'react';
@@ -103,7 +104,8 @@ export default function InvestorsPage() {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white pb-24">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-950 text-white border-b border-emerald-900/40 py-8 px-4 sm:px-6 lg:px-8">
+      <div className="header-art-host bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-950 text-white border-b border-emerald-900/40 py-8 px-4 sm:px-6 lg:px-8">
+        <HeaderIllustration kind="bank" light />
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mb-2">

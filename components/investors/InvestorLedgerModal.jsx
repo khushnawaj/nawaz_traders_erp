@@ -1,4 +1,5 @@
 'use client';
+import DocumentActions from '@/components/common/DocumentActions';
 
 import { useState, useEffect } from 'react';
 import { 
@@ -45,15 +46,13 @@ export default function InvestorLedgerModal({ isOpen, onClose, investorId }) {
     }
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
+
 
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-200 printable-modal-overlay">
-      <div className="glass-modal rounded-3xl max-w-4xl w-full shadow-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden my-4 sm:my-8 printable-modal-card">
+      <div data-document="investor-ledger" className="glass-modal rounded-3xl max-w-4xl w-full shadow-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden my-4 sm:my-8 printable-modal-card">
         {/* Top Header */}
         <div className="bg-gradient-to-r from-emerald-800 via-emerald-900 to-slate-900 p-6 text-white flex items-center justify-between print:bg-none print:text-black print:p-0 print:mb-4">
           <div className="flex items-center gap-3">
@@ -70,12 +69,7 @@ export default function InvestorLedgerModal({ isOpen, onClose, investorId }) {
             </div>
           </div>
           <div className="flex items-center gap-2 print:hidden">
-            <button
-              onClick={handlePrint}
-              className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition font-outfit"
-            >
-              <Printer className="w-4 h-4" /> Print Ledger
-            </button>
+            <DocumentActions target="[data-document=investor-ledger]" title={"Investor-ledger-" + (investor?.name || "")} />
             <button
               onClick={onClose}
               className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition"

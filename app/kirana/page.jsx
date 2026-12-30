@@ -1,4 +1,5 @@
 'use client';
+import DocumentActions from '@/components/common/DocumentActions';
 import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect, useRef } from 'react';
@@ -3410,7 +3411,7 @@ export default function KiranaStoreERPPage() {
       {/* 📜 MODAL 5: POS RECEIPT THERMAL PRINT PREVIEW */}
       {showReceiptModal && completedBill && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white text-slate-900 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4 font-mono text-xs border border-slate-200 print-area thermal-receipt-print">
+          <div className="bg-white text-slate-900 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4 font-mono text-xs border border-slate-200 print-area thermal-receipt-print" data-document="kirana-receipt">
             <div className="text-center border-b pb-3 border-dashed border-slate-300">
               <h2 className="font-black text-sm uppercase">NAWAZ TRADERS</h2>
               <div className="text-[10px]">Robertsganj Mandi Yard, Sonebhadra (UP-64)</div>
@@ -3455,15 +3456,7 @@ export default function KiranaStoreERPPage() {
               >
                 Close
               </button>
-              <button
-                onClick={() => {
-                  window.print();
-                }}
-                className="px-5 py-2.5 rounded-xl bg-[#70161E] hover:bg-[#561117] active:scale-95 text-white font-extrabold text-xs uppercase tracking-wider flex items-center gap-1.5 font-outfit shadow-md"
-              >
-                <Printer className="w-4 h-4 shrink-0" />
-                <span>Print Bill</span>
-              </button>
+              <DocumentActions target="[data-document=kirana-receipt]" title="Kirana-receipt" />
             </div>
           </div>
         </div>
@@ -3472,7 +3465,7 @@ export default function KiranaStoreERPPage() {
       {/* 📜 MODAL 6: CUSTOMER PASSBOOK STATEMENT PRINT MODAL */}
       {showPassbookPrintModal && selectedKhataCustomer && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white text-slate-900 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 font-mono text-xs border border-slate-200 print-area">
+          <div className="bg-white text-slate-900 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 font-mono text-xs border border-slate-200 print-area" data-document="kirana-passbook">
             <div className="text-center border-b pb-4 border-slate-300">
               <h2 className="font-black text-base uppercase font-outfit text-[#0D5C3A]">NAWAZ TRADERS • STORE UDHAAR PASSBOOK</h2>
               <div className="text-xs">Robertsganj Mandi Yard, Sonebhadra (UP-64) • Mob: 9876543210</div>
@@ -3532,13 +3525,7 @@ export default function KiranaStoreERPPage() {
               >
                 Close
               </button>
-              <button
-                onClick={() => window.print()}
-                className="px-5 py-2.5 rounded-xl bg-[#70161E] hover:bg-[#561117] active:scale-95 text-white font-extrabold text-xs uppercase tracking-wider flex items-center gap-1.5 font-outfit shadow-md"
-              >
-                <Printer className="w-4 h-4 shrink-0" />
-                <span>Print Statement</span>
-              </button>
+              <DocumentActions target="[data-document=kirana-passbook]" title="Kirana-passbook" />
             </div>
           </div>
         </div>

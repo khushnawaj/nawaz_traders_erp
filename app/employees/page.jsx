@@ -1,4 +1,5 @@
 'use client';
+import HeaderIllustration from '@/components/common/HeaderIllustration';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -141,7 +142,8 @@ export default function EmployeesPage() {
   return (
     <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-in fade-in duration-200">
       {/* Page Header */}
-      <div className="bg-gradient-to-r from-slate-900 via-purple-950 to-slate-950 text-white p-6 sm:p-8 rounded-3xl border border-purple-900/40 shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 font-outfit">
+      <div className="header-art-host bg-gradient-to-r from-slate-900 via-purple-950 to-slate-950 text-white p-6 sm:p-8 rounded-3xl border border-purple-900/40 shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 font-outfit">
+        <HeaderIllustration kind="people" light />
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-purple-500/10 text-purple-400 border border-purple-500/20 mb-2">
             <UserCheck className="w-3.5 h-3.5 text-amber-400" /> Enterprise HR & Workforce Desk

@@ -330,47 +330,73 @@
 /* ==========================================================================
    Print & PDF Export Optimization
    ========================================================================== */
+.header-art-host {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.header-art-soft {
+  border: 1px solid rgb(16 185 129 / 0.18);
+  border-radius: 1.5rem;
+  background: linear-gradient(110deg, var(--card), rgb(16 185 129 / 0.07));
+  padding: 1.25rem;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.04);
+}
+
+.header-illustration {
+  display: none;
+  position: absolute;
+  right: -0.5rem;
+  bottom: -0.25rem;
+  width: 15rem;
+  height: 100%;
+  max-height: 8rem;
+  color: rgb(5 150 105 / 0.19);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.header-illustration-light { color: rgb(167 243 208 / 0.24); }
+.dark .header-illustration:not(.header-illustration-light) { color: rgb(110 231 183 / 0.22); }
+
+@media (min-width: 768px) {
+  .header-art-soft { padding: 1.5rem; }
+  .header-illustration { display: block; }
+}
+
+#erp-print-root { display: none; }
+
 @media print {
-  /* Hide all background UI elements during printing */
-  body * {
-    visibility: hidden !important;
-  }
-
-  /* Make target print container and its contents visible */
-  .print-area, .print-area * {
-    visibility: visible !important;
-  }
-
-  .print-area {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
-    width: 100% !important;
-    margin: 0 !important;
-    padding: 10px !important;
-    background: #ffffff !important;
-    color: #000000 !important;
+  @page { size: auto; margin: 10mm; }
+  html, body { height: auto !important; min-height: 0 !important; display: block !important; background: white !important; color: black !important; }
+  nav, footer, .no-print { display: none !important; }
+  body.erp-printing > :not(#erp-print-root) { display: none !important; }
+  body.erp-printing #erp-print-root { display: block !important; width: 100% !important; }
+  #erp-print-root, #erp-print-root * {
+    color: #111 !important;
+    background-color: white !important;
+    background-image: none !important;
     box-shadow: none !important;
-    border: none !important;
+    text-shadow: none !important;
+    overflow: visible !important;
+    max-height: none !important;
   }
-
-  /* Thermal printer size optimization (3-inch receipt width) */
-  .thermal-receipt-print {
-    width: 80mm !important;
-    max-width: 80mm !important;
-    margin: 0 auto !important;
-    font-size: 11px !important;
-    font-family: monospace !important;
+  #erp-print-root > *, #erp-print-root .print-area {
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    border: 0 !important;
   }
-
-  /* Hide interactive controls (buttons, close icons) while printing */
-  .no-print, .no-print * {
-    display: none !important;
-    visibility: hidden !important;
-  }
-
-  @page {
-    size: auto;
-    margin: 5mm;
-  }
+  #erp-print-root .thermal-receipt-print { width: 80mm !important; max-width: 80mm !important; margin: 0 auto !important; font-family: monospace !important; }
+  #erp-print-root > .erp-thermal-document { width: 80mm !important; max-width: 80mm !important; margin: 0 auto !important; font-size: 10px !important; }
+  #erp-print-root .erp-thermal-document .grid { display: block !important; }
+  #erp-print-root .erp-thermal-document img { max-width: 32mm !important; }
+  #erp-print-root table { width: 100% !important; border-collapse: collapse !important; }
+  #erp-print-root th, #erp-print-root td { border-bottom: 1px solid #ccc !important; }
+  #erp-print-root tr { break-inside: avoid; }
+  #erp-print-root thead { display: table-header-group; }
+  #erp-print-root img { max-width: 100%; }
+  .no-print, .no-print * { display: none !important; }
 }
