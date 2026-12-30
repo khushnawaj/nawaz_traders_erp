@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState } from 'react';
 import { X, DollarSign, Calendar, CreditCard, FileText, CheckCircle } from 'lucide-react';
@@ -24,6 +25,8 @@ export default function PartyPaymentModal({ isOpen, onClose, party, onSuccess })
       toast.error('Please enter a valid amount');
       return;
     }
+
+    if (!(await confirmAction({ title: 'Record payment?', description: 'Amount ₹' + formData.amount + ' on ' + formData.date + '. The party balance will be updated.', confirmLabel: 'Record payment' }))) return;
 
     setSubmitting(true);
     try {

@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -175,7 +176,7 @@ export default function SettingsPage() {
   const [cleaningDemo, setCleaningDemo] = useState(false);
 
   const handleCleanDemoData = async () => {
-    if (!confirm('⚠️ KYA AAP SURE HAIN?\\n\\nYeh sample demo transactions, demo parties, aur demo vehicles ko delete kar dega taaki aap bilkul fresh data entry kar sakein.\\n\\nAapka Owner login aur Commodities/Units safe rahenge.')) {
+    if (!(await confirmAction({ title: 'Clean demo data?', description: '⚠️ KYA AAP SURE HAIN?\\n\\nYeh sample demo transactions, demo parties, aur demo vehicles ko delete kar dega taaki aap bilkul fresh data entry kar sakein.\\n\\nAapka Owner login aur Commodities/Units safe rahenge.', confirmLabel: 'Delete demo data', tone: 'danger' }))) {
       return;
     }
 

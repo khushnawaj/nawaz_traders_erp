@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect } from 'react';
 import { 
@@ -64,6 +65,8 @@ export default function AdvanceManagementTab() {
   const handleProcessAdvance = async (e) => {
     e.preventDefault();
     if (!selectedRequest) return;
+
+    if (!(await confirmAction({ title: 'Process advance request?', description: 'Confirm the selected action on this advance request.', confirmLabel: 'Process request' }))) return;
 
     setSubmitting(true);
     try {

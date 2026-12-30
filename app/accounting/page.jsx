@@ -1,6 +1,7 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Banknote,
   Edit2,
@@ -14,17 +15,11 @@ import {
   X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { businessDate, shiftBusinessDate } from '@/lib/accountingDates';
 
-const today = () => new Date().toISOString().slice(0, 10);
-const yesterday = () => {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return d.toISOString().slice(0, 10);
-};
-const monthStart = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
-};
+const today = () => businessDate();
+const yesterday = () => shiftBusinessDate(today(), -1);
+const monthStart = () => `${today().slice(0, 7)}-01`;
 
 const money = (value) =>
   `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -49,6 +44,9 @@ export default function AccountingPage() {
   const [accounts, setAccounts] = useState([]);
   const [entries, setEntries] = useState([]);
   const [dailySummaries, setDailySummaries] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
+  const requestId = useRef(0);
   const [parties, setParties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -59,6 +57,11 @@ export default function AccountingPage() {
   const [fromDate, setFromDate] = useState(today());
   const [toDate, setToDate] = useState(today());
   const [searchText, setSearchText] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [filterDirection, setFilterDirection] = useState('ALL');
+  const [filterMode, setFilterMode] = useState('ALL');
+  const [page, setPage] = useState(1);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // Modals & Editing State
   const [showEntry, setShowEntry] = useState(false);
@@ -73,6 +76,7 @@ export default function AccountingPage() {
   const [accountForm, setAccountForm] = useState({ name: '', accountType: 'CASH', openingBalance: '0' });
 
   const applyDatePreset = (preset) => {
+    setPage(1);
     setDatePreset(preset);
     if (preset === 'TODAY') {
       const t = today();
@@ -92,72 +96,86 @@ export default function AccountingPage() {
   };
 
   const load = useCallback(async () => {
+    const currentRequest = ++requestId.current;
+    setLoading(true);
     setError('');
     try {
       const params = new URLSearchParams();
       if (filterAccount !== 'ALL') params.set('accountId', filterAccount);
       if (fromDate) params.set('from', fromDate);
       if (toDate) params.set('to', toDate);
+      if (appliedSearch) params.set('search', appliedSearch);
+      if (filterDirection !== 'ALL') params.set('direction', filterDirection);
+      if (filterMode !== 'ALL') params.set('mode', filterMode);
+      params.set('page', String(page));
 
-      const [accountRes, entryRes, partyRes] = await Promise.all([
+      const [accountRes, entryRes] = await Promise.all([
         fetch('/api/accounting/accounts'),
         fetch(`/api/accounting/transactions?${params.toString()}`),
-        fetch('/api/parties?role=ALL'),
       ]);
 
-      const [accountJson, entryJson, partyJson] = await Promise.all([
+      const [accountJson, entryJson] = await Promise.all([
         accountRes.json(),
         entryRes.json(),
-        partyRes.json(),
       ]);
 
+      if (currentRequest !== requestId.current) return;
       if (!accountJson.success) throw new Error(accountJson.error || 'Could not load accounts');
       if (!entryJson.success) throw new Error(entryJson.error || 'Could not load transactions');
 
       setAccounts(accountJson.data);
       setEntries(entryJson.data);
       setDailySummaries(entryJson.dailySummaries || []);
-      setParties(partyJson.success ? partyJson.data : []);
+      setSummary(entryJson.summary);
+      setPagination(entryJson.pagination || { page: 1, pages: 1, total: entryJson.data.length });
+      if (entryJson.pagination && page > entryJson.pagination.pages) setPage(entryJson.pagination.pages);
       setForm((current) => ({
         ...current,
         accountId: current.accountId || accountJson.data[0]?.id || '',
         destinationAccountId: current.destinationAccountId || accountJson.data[1]?.id || '',
       }));
     } catch (err) {
-      setError(err.message || 'Could not load accounting data');
+      if (currentRequest === requestId.current) {
+        setError(err.message || 'Could not load accounting data');
+        setSummary(null);
+        setEntries([]);
+        setDailySummaries([]);
+      }
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current) setLoading(false);
     }
-  }, [filterAccount, fromDate, toDate]);
+  }, [filterAccount, fromDate, toDate, appliedSearch, filterDirection, filterMode, page]);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/parties?role=ALL').then((res) => res.json())
+      .then((json) => { if (active && json.success) setParties(json.data || []); })
+      .catch(() => { if (active) toast.error('Could not load the party list.'); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setAppliedSearch(searchText.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchText]);
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, refreshKey]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [filterAccount, fromDate, toDate, filterDirection, filterMode]);
 
   const totalBalance = useMemo(
     () => accounts.reduce((sum, account) => sum + Number(account.balance || 0), 0),
     [accounts]
   );
 
-  const visibleEntries = useMemo(() => {
-    return entries.filter((entry) => {
-      if (searchText.trim()) {
-        const q = searchText.trim().toLowerCase();
-        const fields = [
-          entry.personName,
-          entry.party?.name,
-          entry.category,
-          entry.notes,
-          entry.checkNumber,
-          entry.checkOwner,
-          entry.referenceNo,
-          entry.account?.name,
-        ];
-        return fields.some((val) => val && String(val).toLowerCase().includes(q));
-      }
-      return true;
-    });
-  }, [entries, searchText]);
+  const visibleEntries = entries;
 
   const openNewEntry = (direction = 'OUT') => {
     setEditingId(null);
@@ -170,28 +188,37 @@ export default function AccountingPage() {
     setShowEntry(true);
   };
 
-  const openEditEntry = (entry) => {
-    setEditingId(entry.id);
+  const openEditEntry = async (entry) => {
     const isTransfer = Boolean(entry.transferGroupId);
-    setEditingTransferPair(isTransfer);
 
     let accountId = entry.accountId;
     let destinationAccountId = '';
     if (isTransfer) {
-      const sibling = entries.find(
-        (e) => e.transferGroupId === entry.transferGroupId && e.id !== entry.id
-      );
+      let sibling;
+      try {
+        const query = new URLSearchParams({ transferGroupId: entry.transferGroupId, all: 'true' });
+        const response = await fetch(`/api/accounting/transactions?${query}`);
+        const json = await response.json();
+        if (!response.ok || !json.success) throw new Error(json.error || 'Could not load transfer.');
+        sibling = json.data.find((item) => item.id !== entry.id && item.direction !== entry.direction);
+        if (!sibling) throw new Error('This transfer is missing its other entry.');
+      } catch (error) {
+        toast.error(error.message);
+        return;
+      }
       if (entry.direction === 'OUT') {
         accountId = entry.accountId;
-        destinationAccountId = sibling?.accountId || accounts.find((a) => a.id !== entry.accountId)?.id || '';
+        destinationAccountId = sibling.accountId;
       } else {
-        accountId = sibling?.accountId || accounts.find((a) => a.id !== entry.accountId)?.id || '';
+        accountId = sibling.accountId;
         destinationAccountId = entry.accountId;
       }
     }
 
+    setEditingId(entry.id);
+    setEditingTransferPair(isTransfer);
     setForm({
-      date: new Date(entry.date).toISOString().slice(0, 10),
+      date: businessDate(entry.date),
       direction: isTransfer ? 'TRANSFER' : entry.direction,
       accountId,
       destinationAccountId,
@@ -213,7 +240,7 @@ export default function AccountingPage() {
     const msg = entry.transferGroupId
       ? `Cancel this account transfer of ${money(entry.amount)}? Both sides of the transfer will be reversed.`
       : `Cancel ${entry.direction === 'IN' ? 'Money IN' : 'Money OUT'} entry (${label} — ${money(entry.amount)})?`;
-    if (!confirm(msg)) return;
+    if (!(await confirmAction({ title: 'Cancel transaction?', description: msg, confirmLabel: 'Cancel transaction', tone: 'danger' }))) return;
 
     try {
       const res = await fetch(`/api/accounting/transactions/${entry.id}`, { method: 'DELETE' });
@@ -232,18 +259,16 @@ export default function AccountingPage() {
       if (filterAccount !== 'ALL') params.set('accountId', filterAccount);
       if (fromDate) params.set('from', fromDate);
       if (toDate) params.set('to', toDate);
+      if (appliedSearch) params.set('search', appliedSearch);
+      if (filterDirection !== 'ALL') params.set('direction', filterDirection);
+      if (filterMode !== 'ALL') params.set('mode', filterMode);
       const response = await fetch(`/api/accounting/transactions?${params.toString()}`);
       const json = await response.json();
       if (!json.success) throw new Error(json.error || 'Could not export ledger');
-      const rows = json.data.filter((entry) => {
-        if (!searchText.trim()) return true;
-        const q = searchText.trim().toLowerCase();
-        return [entry.personName, entry.party?.name, entry.category, entry.notes, entry.checkNumber, entry.checkOwner, entry.referenceNo, entry.account?.name]
-          .some((value) => value && String(value).toLowerCase().includes(q));
-      });
+      const rows = json.data;
       const columns = ['Date', 'Direction', 'Amount', 'Account', 'Person / Party', 'Category', 'Payment method', 'Cheque number', 'Cheque owner', 'Reference', 'Notes', 'Running balance'];
       const escape = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
-      const csv = [columns, ...rows.map((entry) => [new Date(entry.date).toISOString().slice(0, 10), entry.direction, entry.amount, entry.account?.name, entry.personName || entry.party?.name, entry.category, entry.paymentMode, entry.checkNumber, entry.checkOwner, entry.referenceNo, entry.notes, entry.runningBalance])]
+      const csv = [columns, ...rows.map((entry) => [businessDate(entry.date), entry.direction, entry.amount, entry.account?.name, entry.personName || entry.party?.name, entry.category, entry.paymentMode, entry.checkNumber, entry.checkOwner, entry.referenceNo, entry.notes, entry.runningBalance])]
         .map((row) => row.map(escape).join(',')).join('\r\n');
       const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }));
       const link = document.createElement('a');
@@ -260,7 +285,7 @@ export default function AccountingPage() {
   const setupDefaultAccounts = async () => {
     setSaving(true);
     try {
-      await Promise.all([
+      const responses = await Promise.all([
         fetch('/api/accounting/accounts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -272,10 +297,13 @@ export default function AccountingPage() {
           body: JSON.stringify({ name: 'Business Bank Account', accountType: 'BANK', openingBalance: 0 }),
         }),
       ]);
-      toast.success('Default Cash & Bank accounts created!');
+      const results = await Promise.all(responses.map((response) => response.json()));
+      const failed = results.find((result) => !result.success);
       await load();
+      if (failed) throw new Error(failed.error || 'Could not create all default accounts.');
+      toast.success('Default Cash & Bank accounts created!');
     } catch (err) {
-      toast.error('Failed to setup default accounts');
+      toast.error(err.message || 'Failed to setup default accounts');
     } finally {
       setSaving(false);
     }
@@ -283,6 +311,11 @@ export default function AccountingPage() {
 
   const saveAccount = async (event) => {
     event.preventDefault();
+    if (accountEditingId && !(await confirmAction({
+      title: 'Update account?',
+      description: 'Changing account details or its opening balance may affect the ledger.',
+      confirmLabel: 'Update account',
+    }))) return;
     setSaving(true);
     try {
       const editing = Boolean(accountEditingId);
@@ -320,10 +353,14 @@ export default function AccountingPage() {
   };
 
   const deleteAccount = async (account) => {
-    const hasHistory = (account.entries?.length || 0) > 0;
-    if (!window.confirm(hasHistory
-      ? `Archive ${account.name}? Its past transactions will remain in the ledger.`
-      : `Delete unused account ${account.name}?`)) return;
+    const hasHistory = (account._count?.entries || 0) > 0;
+    if (!(await confirmAction({
+      title: hasHistory ? 'Archive account?' : 'Delete account?',
+      description: hasHistory
+        ? `Archive ${account.name}? Its past transactions will remain in the ledger.`
+        : `Delete unused account ${account.name}?`,
+      confirmLabel: hasHistory ? 'Archive account' : 'Delete account', tone: 'danger',
+    }))) return;
     setDeletingAccountId(account.id);
     try {
       const res = await fetch(`/api/accounting/accounts/${account.id}`, { method: 'DELETE' });
@@ -341,6 +378,11 @@ export default function AccountingPage() {
 
   const saveEntry = async (event) => {
     event.preventDefault();
+    if (!(await confirmAction({
+      title: editingId ? 'Update transaction?' : 'Record transaction?',
+      description: 'This will change the accounting ledger and account balances.',
+      confirmLabel: editingId ? 'Update transaction' : 'Record transaction',
+    }))) return;
     setSaving(true);
     try {
       const url = editingId
@@ -365,8 +407,19 @@ export default function AccountingPage() {
       );
       setShowEntry(false);
       setEditingId(null);
+      // A backdated entry falls outside the default Today filter. Move the
+      // register to its date and clear filters that could hide the saved row.
+      setDatePreset('CUSTOM');
+      setFromDate(form.date);
+      setToDate(form.date);
+      setFilterAccount('ALL');
+      setFilterDirection('ALL');
+      setFilterMode('ALL');
+      setSearchText('');
+      setAppliedSearch('');
+      setPage(1);
+      setRefreshKey((current) => current + 1);
       setForm(blankEntry('OUT'));
-      await load();
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -408,7 +461,7 @@ export default function AccountingPage() {
       )}
 
       {/* Setup Banner when no accounts exist */}
-      {!loading && accounts.length === 0 && (
+      {!loading && !error && accounts.length === 0 && (
         <div className="glass-card p-6 rounded-3xl border border-amber-500/30 bg-amber-500/5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <h2 className="font-extrabold text-base text-slate-900 dark:text-white">
@@ -448,7 +501,7 @@ export default function AccountingPage() {
           }`}
         >
           <div className="text-[10px] font-semibold text-slate-500">
-            Total balance
+            Active accounts balance
           </div>
           <div className="text-lg font-bold mt-1 font-mono text-slate-900 dark:text-white">
             {money(totalBalance)}
@@ -485,6 +538,34 @@ export default function AccountingPage() {
         ))}
       </section>
 
+      <section aria-label="Period balance overview" className="space-y-3 print:break-inside-avoid">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">Period overview</h2>
+          <p className="text-xs text-slate-500">
+            {fromDate || toDate ? `${fromDate || 'Beginning'} to ${toDate || 'Today onward'}` : 'All dates'} · {filterAccount === 'ALL' ? 'All accounts, including archived' : accounts.find((account) => account.id === filterAccount)?.name || 'Selected account'}
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[
+            ['Opening balance', summary?.openingBalance, 'text-slate-900 dark:text-white'],
+            ['Money in', summary?.totalIn, 'text-emerald-700 dark:text-emerald-400'],
+            ['Money out', summary?.totalOut, 'text-rose-700 dark:text-rose-400'],
+            ['Closing balance', summary?.closingBalance, 'text-slate-900 dark:text-white'],
+          ].map(([label, value, color]) => (
+            <div key={label} className={`rounded-2xl border p-3 sm:p-4 ${label === 'Closing balance' ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/30' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'}`}>
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{label}</p>
+              <p className={`mt-1 break-words font-mono text-sm font-bold sm:text-lg ${color}`}>{loading || !summary ? '—' : money(value)}</p>
+            </div>
+          ))}
+        </div>
+        <p className="text-[11px] text-slate-500">Period totals include transfers. Search and transaction filters apply to the register below.</p>
+        {!loading && summary?.closingBalance < 0 && (
+          <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">
+            Closing balance is negative. Review the opening balance and recorded payments for this period.
+          </p>
+        )}
+      </section>
+
       <details className="group rounded-2xl border border-slate-200 bg-white/70 dark:border-slate-800 dark:bg-slate-900/50">
         <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-200">
           <span>Daily totals</span>
@@ -495,7 +576,7 @@ export default function AccountingPage() {
           <p className="rounded-2xl bg-slate-50 dark:bg-slate-900/50 p-4 text-xs text-slate-500">No transactions in this date range.</p>
         ) : (
           <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
-            {dailySummaries.map((day) => (
+            {[...dailySummaries].reverse().map((day) => (
               <article key={day.date} className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 bg-white/60 dark:bg-slate-950/30">
                 <div className="flex justify-between items-center gap-3">
                   <h3 className="font-extrabold text-sm">{new Date(`${day.date}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</h3>
@@ -573,8 +654,36 @@ export default function AccountingPage() {
                 ))}
               </select>
 
+              <select value={filterDirection} onChange={(e) => setFilterDirection(e.target.value)} aria-label="Transaction direction" className="app-select w-auto text-xs">
+                <option value="ALL">All directions</option>
+                <option value="IN">Money in</option>
+                <option value="OUT">Money out</option>
+              </select>
+              <select value={filterMode} onChange={(e) => setFilterMode(e.target.value)} aria-label="Payment method" className="app-select w-auto text-xs">
+                <option value="ALL">All methods</option>
+                <option value="CASH">Cash</option>
+                <option value="BANK_TRANSFER">Bank transfer</option>
+                <option value="UPI">UPI</option>
+                <option value="CHEQUE">Cheque</option>
+                <option value="TRANSFER">Account transfer</option>
+                <option value="OTHER">Other</option>
+              </select>
+
+              {(searchText || filterDirection !== 'ALL' || filterMode !== 'ALL' || filterAccount !== 'ALL') && (
+                <button type="button" onClick={() => {
+                  setSearchText('');
+                  setAppliedSearch('');
+                  setFilterDirection('ALL');
+                  setFilterMode('ALL');
+                  setFilterAccount('ALL');
+                  setPage(1);
+                }} className="rounded-xl border border-slate-300 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+                  Clear filters
+                </button>
+              )}
+
               <button
-                onClick={load}
+                onClick={() => load()}
                 className="p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
                 title="Refresh"
               >
@@ -584,7 +693,11 @@ export default function AccountingPage() {
           </div>
         </div>
 
-        {loading ? (
+        {error ? (
+          <div className="p-8 text-center text-sm text-slate-500">
+            Ledger could not be loaded. Use Refresh to try again.
+          </div>
+        ) : loading ? (
           <div className="p-10 text-center text-sm text-slate-500">Loading ledger…</div>
         ) : visibleEntries.length === 0 ? (
           <div className="p-10 text-center text-sm text-slate-500 space-y-2">
@@ -620,7 +733,7 @@ export default function AccountingPage() {
                     className="text-xs hover:bg-slate-50/60 dark:hover:bg-slate-900/40"
                   >
                     <td className="p-3 sm:p-4 whitespace-nowrap">
-                      {new Date(entry.date).toLocaleDateString('en-IN')}
+                      {new Date(`${businessDate(entry.date)}T12:00:00+05:30`).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}
                     </td>
                     <td className="p-3 sm:p-4">
                       <div className="font-bold text-slate-900 dark:text-white">
@@ -675,6 +788,18 @@ export default function AccountingPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        {!loading && !error && pagination.total > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 dark:border-slate-800 print:hidden">
+            <p className="text-xs text-slate-500">
+              Showing {(pagination.page - 1) * pagination.pageSize + 1}–{Math.min(pagination.page * pagination.pageSize, pagination.total)} of {pagination.total}
+            </p>
+            <div className="flex items-center gap-2">
+              <button type="button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)} className="rounded-lg border border-slate-300 px-3 text-xs font-semibold disabled:opacity-40 dark:border-slate-700">Previous</button>
+              <span className="text-xs text-slate-500">{pagination.page} / {pagination.pages}</span>
+              <button type="button" disabled={page >= pagination.pages} onClick={() => setPage((current) => current + 1)} className="rounded-lg border border-slate-300 px-3 text-xs font-semibold disabled:opacity-40 dark:border-slate-700">Next</button>
+            </div>
           </div>
         )}
       </section>
@@ -976,7 +1101,7 @@ export default function AccountingPage() {
                     </button>
                     <button type="button" onClick={() => deleteAccount(account)} disabled={deletingAccountId === account.id} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/40">
                       {deletingAccountId === account.id ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
-                      {account.entries?.length ? 'Archive' : 'Delete'}
+                      {account._count?.entries ? 'Archive' : 'Delete'}
                     </button>
                   </div>
                 </div>
@@ -1027,7 +1152,7 @@ export default function AccountingPage() {
                   value={accountForm.accountType}
                   onChange={(e) => setAccountForm({ ...accountForm, accountType: e.target.value })}
                   className="app-select mt-1"
-                  disabled={Boolean(accountEditingId && accounts.find((account) => account.id === accountEditingId)?.entries?.length)}
+                  disabled={Boolean(accountEditingId && accounts.find((account) => account.id === accountEditingId)?._count?.entries)}
                 >
                   <option value="CASH">Cash</option>
                   <option value="BANK">Bank</option>

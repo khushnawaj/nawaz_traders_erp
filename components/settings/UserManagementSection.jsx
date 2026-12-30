@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect } from 'react';
 import { 
@@ -140,7 +141,7 @@ export default function UserManagementSection() {
   };
 
   const handleDeactivate = async (id, name) => {
-    if (!confirm(`Deactivate ${name}'s account?`)) return;
+    if (!(await confirmAction({ title: 'Deactivate account?', description: `Deactivate ${name}'s account?`, confirmLabel: 'Deactivate', tone: 'danger' }))) return;
 
     try {
       const res = await fetch(`/api/users/${id}`, { method: 'DELETE' });

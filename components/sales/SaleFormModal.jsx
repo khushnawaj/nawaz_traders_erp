@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect } from 'react';
 import { X, TrendingUp, Calendar, Wheat, Warehouse, Truck, User, CreditCard, DollarSign, Scale, Plus } from 'lucide-react';
@@ -153,6 +154,8 @@ export default function SaleFormModal({ isOpen, onClose, defaultCustomer = null,
       );
       return;
     }
+
+    if (!(await confirmAction({ title: 'Record sale?', description: 'This will update stock and the party ledger.', confirmLabel: 'Record sale' }))) return;
 
     setSubmitting(true);
 

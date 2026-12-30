@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useEffect, useState } from 'react';
 import { X, DollarSign, CreditCard, Calendar, FileText, Hash, LoaderCircle } from 'lucide-react';
@@ -53,6 +54,8 @@ export default function FarmerPaymentModal({ isOpen, onClose, farmerId, farmerNa
       toast.error('Please enter a valid payment amount');
       return;
     }
+
+    if (!(await confirmAction({ title: initialPayment?.id ? 'Update payment?' : 'Record payment?', description: 'Amount ₹' + formData.amount + ' on ' + formData.date + '. The farmer balance will be updated.', confirmLabel: initialPayment?.id ? 'Update payment' : 'Record payment' }))) return;
 
     setLoading(true);
 

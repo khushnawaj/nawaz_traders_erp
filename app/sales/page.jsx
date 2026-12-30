@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -65,7 +66,7 @@ export default function SalesPage() {
   }, []);
 
   const handleDeleteSale = async (id, saleNo) => {
-    if (!confirm(`Are you sure you want to delete sale invoice "${saleNo}"? Stock will be reverted to Godown.`)) return;
+    if (!(await confirmAction({ title: 'Delete sale invoice?', description: `Are you sure you want to delete sale invoice "${saleNo}"? Stock will be reverted to Godown.`, confirmLabel: 'Delete invoice', tone: 'danger' }))) return;
 
     try {
       const res = await fetch(`/api/sales/${id}`, { method: 'DELETE' });

@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect, useRef } from 'react';
 import {
@@ -336,6 +337,7 @@ export default function KiranaStoreERPPage() {
       return;
     }
 
+    if (!(await confirmAction({ title: 'Record stock inward?', description: 'This will add the items to inventory and record the purchase.', confirmLabel: 'Record inward' }))) return;
     setIsSubmitting(true);
     try {
       const res = await fetch('/api/kirana/purchases', {
@@ -526,6 +528,7 @@ export default function KiranaStoreERPPage() {
       return;
     }
 
+    if (!(await confirmAction({ title: 'Record invoice?', description: 'This will update stock and the customer balance.', confirmLabel: 'Record invoice' }))) return;
     setIsSubmitting(true);
     try {
       const payload = {
@@ -633,6 +636,7 @@ export default function KiranaStoreERPPage() {
       return;
     }
 
+    if (!(await confirmAction({ title: 'Record recovery?', description: 'Record ₹' + jamaAmount + ' against the customer balance.', confirmLabel: 'Record recovery' }))) return;
     try {
       const res = await fetch('/api/kirana/khata', {
         method: 'POST',
@@ -675,6 +679,7 @@ export default function KiranaStoreERPPage() {
       return;
     }
 
+    if (!(await confirmAction({ title: 'Record supplier payout?', description: 'Record ₹' + supplierPayoutAmount + ' paid to ' + selectedSupplierForPayout.supplierName + '.', confirmLabel: 'Record payout' }))) return;
     setIsSubmitting(true);
     try {
       const res = await fetch('/api/kirana/purchases', {
@@ -791,6 +796,7 @@ export default function KiranaStoreERPPage() {
 
   // Quick Single-Tap Stock Adjuster (+ / -)
   const handleQuickStockAdjust = async (productId, stockChange) => {
+    if (!(await confirmAction({ title: 'Adjust stock?', description: 'Change the product stock by ' + stockChange + '.', confirmLabel: 'Adjust stock' }))) return;
     try {
       const res = await fetch('/api/kirana/products', {
         method: 'POST',
@@ -821,6 +827,7 @@ export default function KiranaStoreERPPage() {
       return;
     }
 
+    if (!(await confirmAction({ title: 'Import stock?', description: 'This will update inventory from the pasted items.', confirmLabel: 'Import stock' }))) return;
     setIsSubmitting(true);
     try {
       const lines = bulkInputText.split('\n').filter((l) => l.trim().length > 0);

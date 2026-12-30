@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -46,7 +47,7 @@ export default function GodownsPage() {
   }, []);
 
   const handleDeleteGodown = async (id, name) => {
-    if (!confirm(`Are you sure you want to delete godown "${name}"?`)) return;
+    if (!(await confirmAction({ title: 'Delete godown?', description: `Are you sure you want to delete godown "${name}"?`, confirmLabel: 'Delete godown', tone: 'danger' }))) return;
 
     try {
       const res = await fetch(`/api/godowns/${id}`, { method: 'DELETE' });

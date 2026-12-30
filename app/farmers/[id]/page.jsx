@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
@@ -180,7 +181,7 @@ export default function FarmerProfilePage() {
 
   const deleteRecord = async (type, record) => {
     const label = type === 'purchase' ? 'purchase voucher' : 'payment';
-    if (!window.confirm(`Delete this ${label}? This will also update the farmer balance and cashbook.`)) return;
+    if (!(await confirmAction({ title: 'Delete record?', description: `Delete this ${label}? This will also update the farmer balance and cashbook.`, confirmLabel: 'Delete record', tone: 'danger' }))) return;
     setDeletingRecordId(record.id);
     try {
       const endpoint = type === 'purchase' ? `/api/purchases/${record.id}` : `/api/payments/${record.id}`;

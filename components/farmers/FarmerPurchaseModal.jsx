@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect } from 'react';
 import { X, Wheat, Calendar, Calculator, Scale, Plus, Check, Truck, CreditCard, DollarSign, Upload, FileText, Image as ImageIcon, LoaderCircle, Search, UserPlus } from 'lucide-react';
@@ -268,6 +269,8 @@ export default function FarmerPurchaseModal({ isOpen, onClose, defaultFarmer = n
       toast.error('Please enter a valid rate!');
       return;
     }
+
+    if (!(await confirmAction({ title: isEditMode ? 'Update purchase?' : 'Record purchase?', description: 'This will update the farmer ledger and stock.', confirmLabel: isEditMode ? 'Update purchase' : 'Record purchase' }))) return;
 
     setSubmitting(true);
 

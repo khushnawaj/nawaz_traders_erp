@@ -6,6 +6,7 @@ import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import ReduxProvider from '@/components/providers/ReduxProvider';
 import ChatbotWidget from '@/components/common/ChatbotWidget';
 import ServerWarmupLoader from '@/components/common/ServerWarmupLoader';
+import ConfirmationProvider from '@/components/common/ConfirmationProvider';
 
 export const metadata = {
   title: 'Nawaz Traders — GRAINS TODAY • A STRONGER TOMORROW',
@@ -33,6 +34,7 @@ export default function RootLayout({ children }) {
       <body suppressHydrationWarning className="h-full antialiased bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans">
         <ReduxProvider>
           <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
+            <ConfirmationProvider />
             <Toaster
               position="top-right"
               toastOptions={{

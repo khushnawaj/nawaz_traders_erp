@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect } from 'react';
 import { 
@@ -85,6 +86,8 @@ export default function CapitalTransactionModal({ isOpen, onClose, investor }) {
       toast.error('Please enter a valid transaction amount greater than ₹0');
       return;
     }
+
+    if (!(await confirmAction({ title: 'Record capital transaction?', description: 'Record ₹' + tot + ' in the investor ledger.', confirmLabel: 'Record transaction' }))) return;
 
     setSubmitting(true);
     try {

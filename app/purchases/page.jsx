@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -69,7 +70,7 @@ export default function PurchasesPage() {
   }, []);
 
   const handleDeletePurchase = async (id, purchaseNo) => {
-    if (!confirm(`Are you sure you want to delete crop purchase voucher "${purchaseNo}"?`)) return;
+    if (!(await confirmAction({ title: 'Delete purchase voucher?', description: `Are you sure you want to delete crop purchase voucher "${purchaseNo}"?`, confirmLabel: 'Delete voucher', tone: 'danger' }))) return;
 
     try {
       const res = await fetch(`/api/purchases/${id}`, { method: 'DELETE' });

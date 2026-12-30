@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect, useCallback } from 'react';
 import { 
@@ -190,7 +191,7 @@ export default function AttendanceCalendar({ employeeId, employeeName, onAttenda
       }
     }
 
-    if (!confirm(`Mark all ${weekdayDates.length} weekdays of ${MONTH_NAMES[month - 1]} as PRESENT?`)) return;
+    if (!(await confirmAction({ title: 'Confirm bulk attendance', description: `Mark all ${weekdayDates.length} weekdays of ${MONTH_NAMES[month - 1]} as PRESENT?`, confirmLabel: 'Confirm', tone: 'danger' }))) return;
 
     setBulkLoading(true);
     try {
@@ -222,7 +223,7 @@ export default function AttendanceCalendar({ employeeId, employeeName, onAttenda
       allMonthDates.push(formatDateKey(year, month, d));
     }
 
-    if (!confirm(`Clear all attendance for ${MONTH_NAMES[month - 1]}?`)) return;
+    if (!(await confirmAction({ title: 'Confirm bulk attendance', description: `Clear all attendance for ${MONTH_NAMES[month - 1]}?`, confirmLabel: 'Confirm', tone: 'danger' }))) return;
 
     setBulkLoading(true);
     try {

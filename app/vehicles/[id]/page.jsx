@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -52,7 +53,7 @@ export default function VehicleDetailPage() {
   }, [id]);
 
   const handleDeleteVehicle = async () => {
-    if (!confirm(`Are you sure you want to delete vehicle "${vehicle?.vehicleNumber}"?`)) return;
+    if (!(await confirmAction({ title: 'Delete vehicle?', description: `Are you sure you want to delete vehicle "${vehicle?.vehicleNumber}"?`, confirmLabel: 'Delete vehicle', tone: 'danger' }))) return;
 
     try {
       const res = await fetch(`/api/vehicles/${id}`, { method: 'DELETE' });

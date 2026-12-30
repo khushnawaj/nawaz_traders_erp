@@ -9,18 +9,24 @@ export async function GET(request) {
   if (errorResponse) return errorResponse;
 
   try {
-    const accounts = await prisma.accountingAccount.findMany({
-      where: { isActive: true },
-      include: { entries: { select: { direction: true, amount: true, status: true } } },
-      orderBy: { createdAt: 'asc' },
-    });
+    const [accounts, totals] = await Promise.all([
+      prisma.accountingAccount.findMany({
+        where: { isActive: true },
+        include: { _count: { select: { entries: true } } },
+        orderBy: { createdAt: 'asc' },
+      }),
+      prisma.accountingTransaction.groupBy({
+        by: ['accountId', 'direction'],
+        where: { status: 'POSTED', account: { isActive: true } },
+        _sum: { amount: true },
+      }),
+    ]);
     return NextResponse.json({ success: true, data: accounts.map((account) => {
-      const balance = account.entries.reduce((total, entry) => {
-        if (entry.status !== 'POSTED') return total;
-        const amount = Number(entry.amount);
-        return total + (entry.direction === 'IN' ? amount : -amount);
+      const balance = totals.filter((item) => item.accountId === account.id).reduce((total, item) => {
+        const amount = Number(item._sum.amount || 0);
+        return total + (item.direction === 'IN' ? amount : -amount);
       }, Number(account.openingBalance));
-      return { ...account, balance };
+      return { ...account, balance: Math.round(balance * 100) / 100 };
     }) });
   } catch (error) {
     console.error('Failed to fetch accounting accounts:', error);

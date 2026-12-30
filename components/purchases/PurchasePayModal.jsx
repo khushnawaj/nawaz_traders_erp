@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect } from 'react';
 import { X, CheckCircle2, CreditCard, Calendar, DollarSign, FileText, Hash } from 'lucide-react';
@@ -56,6 +57,8 @@ export default function PurchasePayModal({ isOpen, onClose, purchase, farmerName
       toast.error(`Amount cannot exceed remaining due (${formatCurrency(dueAmount)})`);
       return;
     }
+
+    if (!(await confirmAction({ title: 'Record purchase payment?', description: 'Pay ₹' + payNum + ' against this purchase and update its outstanding balance.', confirmLabel: 'Record payment' }))) return;
 
     setSubmitting(true);
     try {

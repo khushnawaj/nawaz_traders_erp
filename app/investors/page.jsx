@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useEffect, useState } from 'react';
 import { 
@@ -89,7 +90,7 @@ export default function InvestorsPage() {
   };
 
   const handleDeleteInvestor = async (investor) => {
-    if (window.confirm(`Are you sure you want to delete investor record "${investor.name}"?`)) {
+    if (await confirmAction({ title: 'Delete investor?', description: `Delete investor record "${investor.name}"?`, confirmLabel: 'Delete investor', tone: 'danger' })) {
       try {
         await dispatch(deleteInvestor(investor.id)).unwrap();
         toast.success('Investor record deleted successfully');

@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect } from 'react';
 import {
@@ -92,6 +93,8 @@ export default function SalaryCalculatorModal({ isOpen, onClose, employee, onSuc
       toast.error('Calculated gross salary must be greater than zero.');
       return;
     }
+
+    if (!(await confirmAction({ title: 'Disburse salary?', description: 'This will record the payroll payment.', confirmLabel: 'Disburse salary' }))) return;
 
     setSubmitting(true);
     try {

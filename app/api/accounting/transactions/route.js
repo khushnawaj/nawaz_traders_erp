@@ -5,6 +5,7 @@ import Decimal from 'decimal.js';
 import { getNextVoucherNumber } from '@/server/services/sequenceService';
 import { randomUUID } from 'crypto';
 import { recalculatePartyLedgerBalances } from '@/server/services/purchaseService';
+import { businessDate, businessDayStart, shiftBusinessDate } from '@/lib/accountingDates';
 
 const ACCOUNTING_ROLES = ['OWNER', 'CO_OWNER', 'ADMIN', 'ACCOUNTANT'];
 
@@ -18,88 +19,99 @@ export async function GET(request) {
     const transferGroupId = searchParams.get('transferGroupId');
     const from = searchParams.get('from');
     const to = searchParams.get('to');
-    const date = {};
-    const fromDate = from && !Number.isNaN(new Date(from).getTime()) ? new Date(`${from}T00:00:00`) : null;
-    if (fromDate) date.gte = fromDate;
-    if (to && !Number.isNaN(new Date(to).getTime())) {
-      const end = new Date(`${to}T00:00:00`);
-      end.setDate(end.getDate() + 1);
-      date.lt = end;
+    const fromDate = from ? businessDayStart(from) : null;
+    const toDate = to ? businessDayStart(to) : null;
+    if ((from && !fromDate) || (to && !toDate) || (fromDate && toDate && fromDate > toDate)) {
+      return NextResponse.json({ success: false, error: 'Choose a valid date range.' }, { status: 400 });
     }
 
-    const accountFilter = accountId ? { id: accountId, isActive: true } : { isActive: true };
-    const [matchingAccounts, priorGroups, rawEntries] = await Promise.all([
+    const date = {};
+    if (fromDate) date.gte = fromDate;
+    if (toDate) date.lt = businessDayStart(shiftBusinessDate(to, 1));
+    const scope = {
+      status: 'POSTED',
+      ...(accountId ? { accountId } : {}),
+      ...(transferGroupId ? { transferGroupId } : {}),
+    };
+    const periodWhere = { ...scope, ...(Object.keys(date).length ? { date } : {}) };
+    const search = (searchParams.get('search') || '').trim();
+    const direction = searchParams.get('direction');
+    const mode = searchParams.get('mode');
+    const contains = { contains: search, mode: 'insensitive' };
+    const filteredWhere = {
+      ...periodWhere,
+      ...(direction ? { direction } : {}),
+      ...(mode ? { paymentMode: mode } : {}),
+      ...(search ? { OR: [
+        { personName: contains }, { category: contains }, { notes: contains },
+        { checkNumber: contains }, { checkOwner: contains }, { referenceNo: contains },
+        { party: { name: contains } }, { account: { name: contains } },
+      ] } : {}),
+    };
+    const pageSize = 50;
+    const page = Math.max(1, Number.parseInt(searchParams.get('page') || '1', 10) || 1);
+    const all = searchParams.get('all') === 'true';
+    const [accounts, priorGroups, movements, rows, count] = await Promise.all([
       prisma.accountingAccount.findMany({
-        where: accountFilter,
-        select: { id: true, openingBalance: true },
+        where: accountId ? { id: accountId } : {},
+        select: { openingBalance: true },
       }),
-      fromDate
-        ? prisma.accountingTransaction.groupBy({
-            by: ['direction'],
-            where: {
-              status: 'POSTED',
-              ...(accountId ? { accountId } : {}),
-              date: { lt: fromDate },
-            },
-            _sum: { amount: true },
-          })
-        : Promise.resolve([]),
+      fromDate ? prisma.accountingTransaction.groupBy({
+        by: ['direction'], where: { ...scope, date: { lt: fromDate } }, _sum: { amount: true },
+      }) : Promise.resolve([]),
       prisma.accountingTransaction.findMany({
-        where: {
-          status: 'POSTED',
-          ...(accountId ? { accountId } : {}),
-          ...(transferGroupId ? { transferGroupId } : {}),
-          ...(Object.keys(date).length ? { date } : {}),
-        },
-        include: { account: { select: { name: true, accountType: true } }, party: { select: { name: true } }, payment: { select: { id: true } } },
-        orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
+        where: periodWhere,
+        select: { id: true, date: true, direction: true, amount: true, paymentMode: true },
+        orderBy: [{ date: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       }),
+      prisma.accountingTransaction.findMany({
+        where: filteredWhere,
+        include: { account: { select: { name: true, accountType: true } }, party: { select: { name: true } }, payment: { select: { id: true } } },
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+        ...(all ? {} : { skip: (page - 1) * pageSize, take: pageSize }),
+      }),
+      prisma.accountingTransaction.count({ where: filteredWhere }),
     ]);
 
-    const baseOpening = matchingAccounts.reduce((sum, acc) => sum + Number(acc.openingBalance || 0), 0);
-    const priorIn = Number(priorGroups.find((g) => g.direction === 'IN')?._sum?.amount || 0);
-    const priorOut = Number(priorGroups.find((g) => g.direction === 'OUT')?._sum?.amount || 0);
-    const openingBalance = baseOpening + priorIn - priorOut;
-
-    let running = openingBalance;
-    let totalIn = 0;
-    let totalOut = 0;
+    const netGroups = (groups) => groups.reduce((sum, group) => {
+      const amount = new Decimal(group._sum.amount || 0);
+      return group.direction === 'IN' ? sum.plus(amount) : sum.minus(amount);
+    }, new Decimal(0));
+    const opening = accounts.reduce((sum, account) => sum.plus(account.openingBalance || 0), new Decimal(0)).plus(netGroups(priorGroups));
+    let running = opening;
+    let totalIn = new Decimal(0);
+    let totalOut = new Decimal(0);
     const daily = new Map();
-    const withBalance = rawEntries.map((entry) => {
-      const amt = Number(entry.amount || 0);
-      const dayKey = new Date(entry.date).toISOString().slice(0, 10);
-      if (!daily.has(dayKey)) {
-        daily.set(dayKey, { date: dayKey, openingBalance: running, totalIn: 0, totalOut: 0, creditedByMethod: {}, closingBalance: running });
-      }
+    const balances = new Map();
+    for (const movement of movements) {
+      const amount = new Decimal(movement.amount);
+      const dayKey = businessDate(movement.date);
+      if (!daily.has(dayKey)) daily.set(dayKey, {
+        date: dayKey, openingBalance: running.toNumber(), totalIn: 0, totalOut: 0, creditedByMethod: {}, closingBalance: running.toNumber(),
+      });
       const day = daily.get(dayKey);
-      if (entry.direction === 'IN') {
-        totalIn += amt;
-        running += amt;
-        day.totalIn += amt;
-        const mode = entry.paymentMode || 'OTHER';
-        day.creditedByMethod[mode] = (day.creditedByMethod[mode] || 0) + amt;
+      if (movement.direction === 'IN') {
+        totalIn = totalIn.plus(amount);
+        running = running.plus(amount);
+        day.totalIn = new Decimal(day.totalIn).plus(amount).toNumber();
+        const mode = movement.paymentMode || 'OTHER';
+        day.creditedByMethod[mode] = new Decimal(day.creditedByMethod[mode] || 0).plus(amount).toNumber();
       } else {
-        totalOut += amt;
-        running -= amt;
-        day.totalOut += amt;
+        totalOut = totalOut.plus(amount);
+        running = running.minus(amount);
+        day.totalOut = new Decimal(day.totalOut).plus(amount).toNumber();
       }
-      day.closingBalance = running;
-      return { ...entry, runningBalance: running };
-    });
+      day.closingBalance = running.toNumber();
+      balances.set(movement.id, running.toNumber());
+    }
 
-    const closingBalance = openingBalance + totalIn - totalOut;
-    const reversed = withBalance.reverse();
-    const entries = searchParams.get('all') === 'true' ? reversed : reversed.slice(0, 300);
+    // Every movement contributes even when the register is filtered.
+    const entries = rows.map((entry) => ({ ...entry, runningBalance: balances.get(entry.id) }));
 
     return NextResponse.json({
-      success: true,
-      data: entries,
-      summary: {
-        openingBalance,
-        totalIn,
-        totalOut,
-        closingBalance,
-      },
+      success: true, data: entries,
+      summary: { openingBalance: opening.toNumber(), totalIn: totalIn.toNumber(), totalOut: totalOut.toNumber(), closingBalance: running.toNumber() },
+      pagination: { page, pageSize, total: count, pages: Math.max(1, Math.ceil(count / pageSize)) },
       dailySummaries: [...daily.values()],
     });
   } catch (error) {
@@ -193,7 +205,7 @@ export async function POST(request) {
         await recalculatePartyLedgerBalances(tx, partyId);
       }
       return created;
-    });
+    }, { maxWait: 10000, timeout: 30000 });
     return NextResponse.json({ success: true, data: entry }, { status: 201 });
   } catch (error) {
     console.error('Failed to create accounting transaction:', error);

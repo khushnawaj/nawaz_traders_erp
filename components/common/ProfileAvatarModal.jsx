@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState } from 'react';
 import { X, Camera, Upload, Trash2, Check, User, Sparkles } from 'lucide-react';
@@ -66,7 +67,7 @@ export default function ProfileAvatarModal({
   };
 
   const handleDelete = async () => {
-    if (!confirm('Are you sure you want to remove this profile picture?')) return;
+    if (!(await confirmAction({ title: 'Remove profile picture?', description: 'Are you sure you want to remove this profile picture?', confirmLabel: 'Remove picture', tone: 'danger' }))) return;
 
     setSaving(true);
     try {

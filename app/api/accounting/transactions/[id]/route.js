@@ -78,31 +78,53 @@ export async function PATCH(request, { params }) {
 
       const oldPartyId = existing.partyId;
       const paymentMode = String(body.paymentMode || 'CASH').toUpperCase();
-      if (existing.paymentId) {
+      const keepPayment = Boolean(existing.paymentId && oldPartyId && oldPartyId === partyId);
+      if (existing.paymentId && !keepPayment) {
         await tx.partyLedger.deleteMany({ where: { referenceId: existing.paymentId } });
         await tx.payment.deleteMany({ where: { id: existing.paymentId } });
       }
       await tx.accountingTransaction.update({
         where: { id: existing.id },
         data: {
-          accountId: account.id, partyId, paymentId: null, date, direction: body.direction, amount,
+          accountId: account.id, partyId, paymentId: keepPayment ? existing.paymentId : null, date, direction: body.direction, amount,
           category: String(body.category || 'GENERAL').trim().slice(0, 80),
           personName: readText(body.personName), paymentMode,
           checkNumber: readText(body.checkNumber), checkOwner: readText(body.checkOwner),
           referenceNo: readText(body.referenceNo), notes: readText(body.notes),
         },
       });
-      if (oldPartyId) await recalculatePartyLedgerBalances(tx, oldPartyId);
-      if (partyId) {
+      if (keepPayment) {
+        const paymentType = body.direction === 'OUT' ? 'PAYMENT_MADE' : 'PAYMENT_RECEIVED';
+        await tx.payment.update({
+          where: { id: existing.paymentId },
+          data: {
+            date, amount, paymentType, paymentMode, accountName: account.name,
+            referenceNo: readText(body.checkNumber) || readText(body.referenceNo),
+            notes: readText(body.notes),
+          },
+        });
+        await tx.partyLedger.updateMany({
+          where: { referenceId: existing.paymentId, partyId },
+          data: {
+            date, voucherType: paymentType,
+            debit: body.direction === 'OUT' ? amount : 0,
+            credit: body.direction === 'IN' ? amount : 0,
+            ...(readText(body.notes) ? { narration: readText(body.notes) } : {}),
+          },
+        });
+      } else if (partyId) {
         await createPartyPayment(tx, {
           entryId: existing.id, partyId, date, amount, direction: body.direction,
           paymentMode, accountName: account.name,
           referenceNo: readText(body.checkNumber) || readText(body.referenceNo), notes: readText(body.notes),
         });
-        await recalculatePartyLedgerBalances(tx, partyId);
+      }
+      // Rebuild in date order after moving the payment, including later balances.
+      for (const id of new Set([oldPartyId, partyId].filter(Boolean))) {
+        await recalculatePartyLedgerBalances(tx, id);
       }
       return tx.accountingTransaction.findUnique({ where: { id: existing.id }, include: { account: { select: { name: true, accountType: true } }, party: { select: { name: true } }, payment: { select: { id: true } } } });
-    });
+    }, { maxWait: 10000, timeout: 30000 });
     return NextResponse.json({ success: true, data: result });
   } catch (error) {
     console.error('Failed to update accounting transaction:', error);

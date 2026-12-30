@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useEffect, useState } from 'react';
 import { Landmark, CheckCircle, XCircle, AlertCircle, RefreshCw, CreditCard, Calendar, FileText, User, LoaderCircle } from 'lucide-react';
@@ -36,6 +37,8 @@ export default function FarmerAdvanceProceedModal({ request, isOpen, onClose, on
   };
 
   const handleProceedAction = async (action) => {
+    if (!(await confirmAction({ title: action === 'APPROVE' ? 'Approve advance?' : 'Reject advance?', description: action === 'APPROVE' ? 'This will disburse the advance and update the farmer ledger.' : 'The advance request will be rejected.', confirmLabel: action === 'APPROVE' ? 'Approve advance' : 'Reject advance', tone: action === 'APPROVE' ? 'normal' : 'danger' }))) return;
+
     setLoading(true);
     try {
       const res = await fetch('/api/farmer/advance-requests', {

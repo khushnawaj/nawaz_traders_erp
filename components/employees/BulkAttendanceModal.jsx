@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect } from 'react';
 import { 
@@ -84,6 +85,8 @@ export default function BulkAttendanceModal({ isOpen, onClose, onSuccess }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!(await confirmAction({ title: 'Save attendance?', description: 'This will save the selected attendance records.', confirmLabel: 'Save attendance' }))) return;
+
     setSubmitting(true);
 
     try {

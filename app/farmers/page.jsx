@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/lib/confirmAction';
 
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
@@ -132,9 +133,11 @@ export default function FarmersPage() {
   };
 
   const handleRemoveFarmer = async (farmer) => {
-    const confirmed = window.confirm(
-      `Remove ${farmer.name} from the active farmer directory? Their purchase and payment history will be preserved.`
-    );
+    const confirmed = await confirmAction({
+      title: 'Remove farmer?',
+      description: `Remove ${farmer.name} from the active directory? Their purchase and payment history will be preserved.`,
+      confirmLabel: 'Remove farmer', tone: 'danger',
+    });
     if (!confirmed || removingFarmerId) return;
 
     setRemovingFarmerId(farmer.id);
