@@ -25,6 +25,8 @@ import {
   Store,
   ShieldAlert
 } from 'lucide-react';
+import { DashboardGrainArt, DashboardMetricCard, DashboardSectionHeading, DashboardShortcut } from '@/components/dashboard/DashboardElements';
+import { Activity } from 'lucide-react';
 import DashboardSlider from '@/components/dashboard/DashboardSlider';
 import GrainCommodityShowcase from '@/components/dashboard/GrainCommodityShowcase';
 import LandingHero from '@/components/landing/LandingHero';
@@ -79,7 +81,7 @@ export default function HomePage() {
   const role = user?.role || 'OPERATOR';
 
   return (
-    <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-12 animate-in fade-in duration-200">
+    <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8 animate-in fade-in duration-200">
       {/* PUBLIC LANDING PAGE EXPERIENCE FOR GUESTS / UNAUTHENTICATED VISITORS */}
       {!user && (
         <div className="space-y-8 py-2">
@@ -92,8 +94,9 @@ export default function HomePage() {
 
       {/* Welcome Banner for Logged-In Staff */}
       {user && (
-        <div className="bahi-card p-5 border border-slate-200/60 dark:border-slate-800/60 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
+        <div className="relative overflow-hidden rounded-2xl border border-emerald-200/70 bg-gradient-to-r from-white via-emerald-50/60 to-emerald-100/60 p-5 shadow-sm dark:border-emerald-900/60 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <DashboardGrainArt />
+          <div className="relative flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-emerald-500 to-emerald-600 flex items-center justify-center text-white text-lg font-black shadow-md font-outfit">
               {user.fullName ? user.fullName.charAt(0).toUpperCase() : 'U'}
             </div>
@@ -107,7 +110,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex flex-wrap items-center gap-2">
             {stats.pendingAdvances > 0 && ['OWNER', 'CO_OWNER', 'ADMIN', 'MANAGER', 'ACCOUNTANT'].includes(role) && (
               <Link
                 href="/employees"
@@ -133,85 +136,23 @@ export default function HomePage() {
       {/* HERO SLIDER SHOWCASE (FOR LOGGED-IN USERS) */}
       {user && <DashboardSlider />}
 
-      {/* 2. EXECUTIVE DASHBOARD (OWNER / CO_OWNER / ADMIN) */}
+      {/* Executive overview */}
       {['OWNER', 'CO_OWNER', 'ADMIN'].includes(role) && (
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white font-outfit tracking-tight">
-              Executive Financial & Operations Overview
-            </h3>
-            <span className="text-xs text-slate-500 font-mono">Live ERP Metrics</span>
+        <section className="space-y-4">
+          <DashboardSectionHeading icon={Activity} title="Financial & operations overview" subtitle="Today's activity and outstanding balances" />
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-4">
+            <DashboardMetricCard icon={Wheat} accent="emerald" title="Today's procurement" value={formatCurrency(stats.purchasesTodayAmount)} detail={Number(stats.purchasesTodayQuintal || 0).toFixed(2) + ' quintals · ' + stats.purchasesTodayCount + ' receipts'} loading={loadingStats} />
+            <DashboardMetricCard icon={TrendingUp} accent="blue" title="Today's sales" value={formatCurrency(stats.salesTodayAmount)} detail={Number(stats.salesTodayQuintal || 0).toFixed(2) + ' quintals dispatched'} loading={loadingStats} />
+            <DashboardMetricCard icon={ArrowUpRight} accent="amber" title="Party receivables (DR)" value={formatCurrency(stats.totalReceivables)} detail="From rice mills & buyers" loading={loadingStats} />
+            <DashboardMetricCard icon={ArrowDownRight} accent="rose" title="Farmer payables (CR)" value={formatCurrency(stats.totalPayables)} detail="Pending farmer crop dues" loading={loadingStats} />
           </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bahi-card-emerald p-4 border border-slate-200/60 dark:border-slate-800/60 shadow-sm relative overflow-hidden group hover:border-emerald-500/40 transition-all duration-300">
-              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider font-outfit">Today&apos;s Procurement</span>
-                <div className="p-2 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-xl border border-emerald-500/20">
-                  <Wheat className="w-4 h-4" />
-                </div>
-              </div>
-              <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white font-bahi">
-                {formatCurrency(stats.purchasesTodayAmount)}
-              </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium flex items-center gap-1">
-                <Scale className="w-3.5 h-3.5 text-amber-500" /> {Number(stats.purchasesTodayQuintal || 0).toFixed(2)} Quintals ({stats.purchasesTodayCount} Receipts)
-              </div>
-            </div>
-
-            <div className="glass-card p-4 rounded-3xl border-l-4 border-l-blue-500 border border-slate-200/60 dark:border-slate-800/60 shadow-sm relative overflow-hidden group hover:border-blue-500/40 transition-all duration-300">
-              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider font-outfit">Today&apos;s Sales</span>
-                <div className="p-2 bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-xl border border-blue-500/20">
-                  <TrendingUp className="w-4 h-4" />
-                </div>
-              </div>
-              <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white font-bahi">
-                {formatCurrency(stats.salesTodayAmount)}
-              </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium flex items-center gap-1">
-                <ShoppingBag className="w-3.5 h-3.5 text-blue-500" /> {Number(stats.salesTodayQuintal || 0).toFixed(2)} Quintals Dispatched
-              </div>
-            </div>
-
-            <div className="bahi-card p-4 border border-slate-200/60 dark:border-slate-800/60 shadow-sm relative overflow-hidden group hover:border-amber-500/40 transition-all duration-300">
-              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider font-outfit">Party Receivables (DR)</span>
-                <div className="p-2 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-xl border border-amber-500/20">
-                  <ArrowUpRight className="w-4 h-4" />
-                </div>
-              </div>
-              <div className="text-xl sm:text-2xl font-extrabold text-amber-600 dark:text-amber-400 font-bahi">
-                {formatCurrency(stats.totalReceivables)}
-              </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">From Rice Mills & Buyers</div>
-            </div>
-
-            <div className="bahi-card-rose p-4 border border-slate-200/60 dark:border-slate-800/60 shadow-sm relative overflow-hidden group hover:border-rose-500/40 transition-all duration-300">
-              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider font-outfit">Farmer Payables (CR)</span>
-                <div className="p-2 bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-xl border border-rose-500/20">
-                  <ArrowDownRight className="w-4 h-4" />
-                </div>
-              </div>
-              <div className="text-xl sm:text-2xl font-extrabold text-rose-600 dark:text-rose-400 font-bahi">
-                {formatCurrency(stats.totalPayables)}
-              </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">Pending Farmer Crop Dues</div>
-            </div>
-          </div>
-        </div>
+        </section>
       )}
 
       {/* 3. ACCOUNTANT FINANCIAL DASHBOARD */}
       {role === 'ACCOUNTANT' && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white font-outfit tracking-tight">
-              Accounting & Cashflow Desk
-            </h3>
-            <span className="text-xs text-slate-500 font-mono">Double-Entry Ledger Status</span>
-          </div>
+          <DashboardSectionHeading icon={Receipt} title="Accounting & cashflow" subtitle="Receivables, payables and reports" />
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="bahi-card p-5 border border-amber-500/30">
@@ -253,12 +194,7 @@ export default function HomePage() {
       {/* 4. MANAGER MANDI DASHBOARD */}
       {role === 'MANAGER' && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white font-outfit tracking-tight">
-              Mandi Yard Operations & Logistics Desk
-            </h3>
-            <span className="text-xs text-slate-500 font-mono">Godown & Logistics Controls</span>
-          </div>
+          <DashboardSectionHeading icon={Warehouse} title="Mandi operations" subtitle="Storage, fleet and staff" />
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="bahi-card-emerald p-5">
@@ -294,72 +230,24 @@ export default function HomePage() {
       {/* 5. GRAIN COMMODITIES SHOWCASE GALLERY */}
       <GrainCommodityShowcase />
 
-      {/* 6. QUICK ACTION SHORTCUTS */}
-      <div className="glass-card p-5 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 shadow-sm space-y-3">
-        <div className="flex items-center gap-2">
-          <Zap className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider font-outfit">
-            Quick Actions & Mandi Slips
-          </h3>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-          <Link
-            href="/kirana"
-            className="p-3 rounded-2xl bg-[#70161E]/10 hover:bg-[#70161E]/20 dark:bg-[#70161E]/20 dark:hover:bg-[#70161E]/30 border border-[#70161E]/30 text-[#70161E] dark:text-rose-300 font-extrabold text-xs transition flex flex-col items-center gap-2 text-center group font-outfit shadow-sm"
-          >
-            <div className="p-2 rounded-xl bg-[#70161E] text-white">
-              <Store className="w-4 h-4" />
-            </div>
-            <span>Kirana POS &amp; Khata</span>
-          </Link>
-
-          <Link
-            href="/farmers"
-            className="p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-900/60 dark:hover:bg-slate-800/60 border border-slate-200/60 dark:border-slate-800/60 text-slate-800 dark:text-slate-200 font-bold text-xs transition flex flex-col items-center gap-2 text-center group font-outfit"
-          >
-            <div className="p-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
-              <Wheat className="w-4 h-4" />
-            </div>
-            <span>Record Crop Purchase</span>
-          </Link>
-
-          <Link
-            href="/parties"
-            className="p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-900/60 dark:hover:bg-slate-800/60 border border-slate-200/60 dark:hover:bg-slate-800/60 text-slate-800 dark:text-slate-200 font-bold text-xs transition flex flex-col items-center gap-2 text-center group font-outfit"
-          >
-            <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-              <Users className="w-4 h-4" />
-            </div>
-            <span>Add Party / Rice Mill</span>
-          </Link>
-
-          <Link
-            href="/employees"
-            className="p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-900/60 dark:hover:bg-slate-800/60 border border-slate-200/60 dark:hover:bg-slate-800/60 text-slate-800 dark:text-slate-200 font-bold text-xs transition flex flex-col items-center gap-2 text-center group font-outfit"
-          >
-            <div className="p-2 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
-              <UserCheck className="w-4 h-4" />
-            </div>
-            <span>Manage Staff & Advances</span>
-          </Link>
-
-          <Link
-            href="/vehicles"
-            className="p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-900/60 dark:hover:bg-slate-800/60 border border-slate-200/60 dark:border-slate-800/60 text-slate-800 dark:text-slate-200 font-bold text-xs transition flex flex-col items-center gap-2 text-center group font-outfit"
-          >
-            <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-              <Truck className="w-4 h-4" />
-            </div>
-            <span>Log Fuel Expense</span>
-          </Link>
-        </div>
-      </div>
+      {/* Quick actions */}
+      {user && (
+        <section className="space-y-4">
+          <DashboardSectionHeading icon={Zap} title="Quick actions" subtitle="Shortcuts to everyday work" />
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-5 gap-3">
+            <DashboardShortcut href="/kirana" icon={Store} accent="rose" title="Kirana POS & Khata" />
+            <DashboardShortcut href="/farmers" icon={Wheat} accent="amber" title="Record crop purchase" />
+            <DashboardShortcut href="/parties" icon={Users} accent="emerald" title="Add party / rice mill" />
+            <DashboardShortcut href="/employees" icon={UserCheck} accent="violet" title="Staff & advances" />
+            <DashboardShortcut href="/vehicles" icon={Truck} accent="indigo" title="Log fuel expense" />
+          </div>
+        </section>
+      )}
 
       {/* 7. ERP CORE MODULES GRID */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight font-outfit">ERP Core Modules</h3>
+          <DashboardSectionHeading icon={Layers} title="ERP modules" subtitle="Explore your business tools" />
           <span className="text-xs text-slate-500 dark:text-slate-400 font-normal">Nawaz Traders</span>
         </div>
 

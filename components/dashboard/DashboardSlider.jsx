@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, ArrowRight, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ArrowRight, Wheat } from 'lucide-react';
 
 const SLIDES = [
   {
@@ -56,17 +56,18 @@ export default function DashboardSlider() {
   };
 
   return (
-    <div className="relative rounded-3xl overflow-hidden shadow-lg border border-slate-200/60 dark:border-slate-800/60 group h-[340px] sm:h-[400px]">
+    <div className="relative rounded-2xl overflow-hidden shadow-sm border border-slate-200/60 dark:border-slate-800/60 group h-[310px] sm:h-[340px]">
       {/* Background Slides */}
       {SLIDES.map((slide, index) => (
         <div
           key={slide.id}
+          aria-hidden={index !== currentSlide}
           className={`absolute inset-0 transition-opacity duration-1000 ease-in-out bg-slate-950 text-white ${
             index === currentSlide ? 'opacity-100 z-10' : 'opacity-0 z-0'
           }`}
         >
           {/* Subtle Dark Vignette & Glass Overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/60 to-slate-950/30 z-10" />
+          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/65 to-slate-950/20 z-10" />
           <img
             src={slide.image}
             alt={slide.title}
@@ -77,7 +78,7 @@ export default function DashboardSlider() {
           <div className="absolute inset-0 z-20 p-6 sm:p-10 flex flex-col justify-between max-w-3xl text-white font-sans">
             <div className="flex items-center gap-2">
               <span className="px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 backdrop-blur-md flex items-center gap-1.5 font-outfit">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-400" /> {slide.badge}
+                <Wheat className="w-3.5 h-3.5 text-emerald-400" /> {slide.badge}
               </span>
             </div>
 
@@ -95,6 +96,7 @@ export default function DashboardSlider() {
               <div className="pt-3 flex flex-wrap items-center gap-3">
                 <Link
                   href={slide.ctaLink}
+                  tabIndex={index === currentSlide ? 0 : -1}
                   className="bahi-btn-white"
                 >
                   {slide.ctaText} <ArrowRight className="w-4 h-4 text-emerald-700" />
@@ -102,6 +104,7 @@ export default function DashboardSlider() {
 
                 <Link
                   href="/purchases"
+                  tabIndex={index === currentSlide ? 0 : -1}
                   className="bahi-btn-glass"
                 >
                   Create Invoice
@@ -121,7 +124,7 @@ export default function DashboardSlider() {
       {/* Manual Minimal Controls */}
       <button
         onClick={handlePrev}
-        className="absolute left-3 top-1/2 -translate-y-1/2 z-30 p-2.5 rounded-xl bg-slate-950/30 hover:bg-slate-950/70 text-white border border-white/10 backdrop-blur-md opacity-0 group-hover:opacity-100 transition"
+        className="absolute left-2 top-1/2 -translate-y-1/2 z-30 p-2 rounded-xl bg-slate-950/40 hover:bg-slate-950/70 text-white border border-white/10 backdrop-blur-md transition"
         aria-label="Previous Slide"
       >
         <ChevronLeft className="w-4 h-4" />
@@ -129,7 +132,7 @@ export default function DashboardSlider() {
 
       <button
         onClick={handleNext}
-        className="absolute right-3 top-1/2 -translate-y-1/2 z-30 p-2.5 rounded-xl bg-slate-950/30 hover:bg-slate-950/70 text-white border border-white/10 backdrop-blur-md opacity-0 group-hover:opacity-100 transition"
+        className="absolute right-2 top-1/2 -translate-y-1/2 z-30 p-2 rounded-xl bg-slate-950/40 hover:bg-slate-950/70 text-white border border-white/10 backdrop-blur-md transition"
         aria-label="Next Slide"
       >
         <ChevronRight className="w-4 h-4" />
